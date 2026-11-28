@@ -254,9 +254,10 @@ footer.fine{margin-top:36px;font-size:12.5px;color:var(--muted);max-width:80ch}
       </div>
       <form id="post-form" class="panel" novalidate>
         <h3>Publicar una noticia</h3>
-        <label for="pf-title">Titular<input type="text" id="pf-title" maxlength="160" placeholder="Copiá el titular tal como lo publica el portal"></label>
-        <label for="pf-lede">Copete<textarea id="pf-lede" rows="4" maxlength="400" placeholder="La bajada o copete de la nota"></textarea></label>
-        <label for="pf-url">Link a la nota completa<input type="url" id="pf-url" placeholder="https://"></label>
+        <label for="pf-url">Link a la nota completa<input type="url" id="pf-url" placeholder="Pegá el link y completamos el resto"></label>
+        <p class="hint" id="pf-auto" role="status"></p>
+        <label for="pf-title">Titular<input type="text" id="pf-title" maxlength="160" placeholder="Se completa solo, o escribilo vos"></label>
+        <label for="pf-lede">Copete<textarea id="pf-lede" rows="4" maxlength="400" placeholder="La bajada de la nota. Se completa solo, o escribila vos"></textarea></label>
         <label for="pf-topic">Temática<select id="pf-topic"></select></label>
         <div class="form-msg" id="pf-msg" role="status"></div>
         <button class="btn" type="submit">Publicar</button>
@@ -409,6 +410,27 @@ function show(v){
 }
 window.addEventListener('hashchange',function(){show(location.hash.slice(1));});
 function go(v){if(location.hash.slice(1)===v)show(v);else location.hash=v;}
+
+/* ---------- Autollenado desde el link ---------- */
+var PENDING=(new URLSearchParams(location.search)).get('mesa'),autoSeq=0,autoFilled={title:'',lede:''};
+function autoMsg(m){var e=$('#pf-auto');if(e)e.textContent=m;}
+function cleanTxt(x,max){x=String(x||'').replace(/\s+/g,' ').trim();return x.length>max?x.slice(0,max-1).replace(/\s+\S*$/,'')+'…':x;}
+function autofill(){
+  var u=$('#pf-url').value.trim();
+  if(!/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(u))return;
+  var seq=++autoSeq,ti=$('#pf-title'),le=$('#pf-lede'),ctl=new AbortController(),to=setTimeout(function(){ctl.abort();},9000);
+  autoMsg('Buscando el titular y el copete…');
+  fetch('https://api.microlink.io/?url='+encodeURIComponent(u),{signal:ctl.signal}).then(function(r){return r.json();}).then(function(j){
+    clearTimeout(to);if(seq!==autoSeq)return;
+    var d=j&&j.status==='success'&&j.data;if(!d||!(d.title||d.description)){autoMsg('No pudimos leer esa página. Completá el titular y el copete a mano.');return;}
+    var ok=false;
+    if(d.title&&(!ti.value.trim()||ti.value===autoFilled.title)){autoFilled.title=cleanTxt(d.title,160);ti.value=autoFilled.title;ok=true;}
+    if(d.description&&(!le.value.trim()||le.value===autoFilled.lede)){autoFilled.lede=cleanTxt(d.description,400);le.value=autoFilled.lede;ok=true;}
+    autoMsg(ok?'Listo. Revisá el titular y el copete y corregí lo que haga falta.':'Ya tenías texto escrito, lo dejamos como estaba.');
+  }).catch(function(){clearTimeout(to);if(seq===autoSeq)autoMsg('No pudimos leer esa página. Completá el titular y el copete a mano.');});
+}
+$('#pf-url').addEventListener('change',autofill);
+$('#pf-url').addEventListener('paste',function(){setTimeout(autofill,50);});
 
 /* ---------- Noticias ---------- */
 var filter='Todas';
@@ -636,13 +658,31 @@ function listenTables(){
   },function(e){console.error(e);toast('No se pudieron cargar las mesas: '+fbError(e));});
 }
 function unlistenTables(){if(unsubs.list){unsubs.list();unsubs.list=null;}TL=[];}
+function ago(t){var h=t.players&&t.players[t.hostUid],m=h&&h.joinedAt?Math.floor((now()-h.joinedAt)/60000):-1;return m<0?'':' · hace '+(m<1?'instantes':m<60?m+' min':Math.floor(m/60)+' h');}
+function inviteUrl(id){return location.origin+location.pathname+'?mesa='+encodeURIComponent(id);}
+function inviteWa(id){
+  var t=(TL.filter(function(x){return x.id===id;})[0])||(id===TID?T:null),title=t?t.newsTitle:'una noticia';
+  window.open('https://wa.me/?text='+encodeURIComponent('Te invito a debatir en una mesa: «'+title+'»\n'+inviteUrl(id)),'_blank','noopener');
+}
+function inviteCopy(id){
+  var u=inviteUrl(id);
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(function(){toast('Enlace copiado. Pegalo donde quieras.');},function(){window.prompt('Copiá este enlace:',u);});
+  else window.prompt('Copiá este enlace:',u);
+}
+var baseTitle=document.title,flashT=null;
+function beep(){try{var C=window.AudioContext||window.webkitAudioContext,c=new C(),o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=660;g.gain.setValueAtTime(.0001,c.currentTime);g.gain.exponentialRampToValueAtTime(.2,c.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.4);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.42);setTimeout(function(){c.close();},700);}catch(e){}}
+function alertMe(msg){
+  toast(msg);beep();
+  if(document.hidden){document.title='🔔 '+msg;clearInterval(flashT);var on=true;flashT=setInterval(function(){document.title=(on=!on)?baseTitle:'🔔 '+msg;},1000);}
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden){clearInterval(flashT);document.title=baseTitle;}});
 function lobbyCard(t){
   var act=activeIds(t),inT=!!(ACC&&t.players[ACC.uid]&&t.players[ACC.uid].active),live=t.status==='live',free=act.length<t.maxSeats,btn;
   if(inT)btn='<button class="btn" data-act="table-open" data-id="'+esc(t.id)+'">Volver a la mesa</button>';
   else btn=(!live&&free?'<button class="btn" data-act="table-join" data-id="'+esc(t.id)+'">Sentarme</button>':'')+'<button class="btn ghost" data-act="table-open" data-id="'+esc(t.id)+'">Mirar</button>';
   return '<article class="news"><div class="news-top"><span class="topic">'+esc(t.newsTopic)+'</span><span class="tag">'+(live?'En debate':'Esperando gente')+'</span></div>'+
-    '<h3>'+esc(t.newsTitle)+'</h3><div class="news-meta"><span><b>'+act.length+'</b> de '+t.maxSeats+' lugares ocupados</span><span>Abrió '+esc(t.hostName)+'</span></div>'+
-    '<div class="news-actions">'+btn+'</div></article>';
+    '<h3>'+esc(t.newsTitle)+'</h3><div class="news-meta"><span><b>'+act.length+'</b> de '+t.maxSeats+' lugares ocupados</span><span>Abrió '+esc(t.hostName)+ago(t)+'</span></div>'+
+    '<div class="news-actions">'+btn+(!live?'<button class="btn ghost" data-act="table-wa" data-id="'+esc(t.id)+'">Invitar por WhatsApp</button>':'')+'</div></article>';
 }
 function renderLobby(){
   var el=$('#lobby');
@@ -666,7 +706,7 @@ function createTable(){
 }
 function joinTable(id){
   if(!ACC)return openAuth('mesa');
-  if(TID)return;
+  if(TID&&TID!==id)return;
   var ref=doc(db,'tables',id);
   runTransaction(db,function(tx){return tx.get(ref).then(function(s){
     if(!s.exists())throw {code:'gone'};
@@ -680,7 +720,7 @@ function joinTable(id){
       pushEvent(t,ACC.name+' se sentó a la mesa.');
     }
     tx.update(ref,pickT(t));
-  });}).then(function(){openTable(id);}).catch(function(e){console.error(e);toast(JOINERR[e&&e.code]||fbError(e));});
+  });}).then(function(){if(TID!==id)openTable(id);}).catch(function(e){console.error(e);toast(JOINERR[e&&e.code]||fbError(e));});
 }
 function openTable(id){
   if(!ACC)return openAuth('mesa');
@@ -746,7 +786,12 @@ function beat(){
 /* cambios en la mesa que estoy mirando */
 function onTableSnap(snap){
   if(!snap.exists()){toast('Esa mesa ya no existe.');leaveView();return;}
+  var old=T,oldIds=old?activeIds(old):null;
   T=snap.data({serverTimestamps:'estimate'});
+  if(old&&oldIds&&isPlayer()){
+    if(T.status==='waiting'){activeIds(T).forEach(function(u){if(oldIds.indexOf(u)<0&&u!==ACC.uid)alertMe(T.players[u].name+' se sentó a la mesa');});}
+    else if(old.status==='waiting'&&T.status==='live')alertMe('Empezó el debate. Mirá si te toca hablar.');
+  }
   var key=T.status+':'+T.turnNo;
   if(key!==phaseKey){
     phaseKey=key;phaseLocalAt=now();graceMs=1800+Math.random()*2200;tryAt=0;
@@ -778,9 +823,10 @@ function renderWait(){
   w.hidden=!waiting;h.hidden=!live;
   if(!waiting)return;
   var act=activeIds(T),host=ACC&&T.hostUid===ACC.uid,pl=isPlayer(),free=act.length<T.maxSeats,h2='<h3>Sala de espera</h3><p>Hay <b>'+act.length+' de '+T.maxSeats+'</b> lugares ocupados. Con 2 personas ya se puede empezar.</p>';
-  if(host)h2+='<div class="result-actions"><button class="btn" data-act="table-start"'+(act.length<2?' disabled':'')+'>Empezar el debate</button></div>'+(act.length<2?'<p class="hint">Falta al menos una persona más. Pasale la dirección de la página a quien quieras que se siente.</p>':'');
+  if(host)h2+='<div class="result-actions"><button class="btn" data-act="table-start"'+(act.length<2?' disabled':'')+'>Empezar el debate</button></div>'+(act.length<2?'<p class="hint">Falta al menos una persona más. Invitá a alguien con los botones de abajo.</p>':'');
   else if(pl)h2+='<p>Esperando que '+esc(T.hostName)+' empiece el debate.</p>';
   else h2+=free?'<div class="result-actions"><button class="btn" data-act="table-join" data-id="'+esc(TID)+'">Sentarme</button></div>':'<p>La mesa está completa. Podés mirarla.</p>';
+  if(free)h2+='<div class="result-actions"><button class="btn ghost" data-act="table-wa" data-id="'+esc(TID)+'">Invitar por WhatsApp</button><button class="btn ghost" data-act="table-copy" data-id="'+esc(TID)+'">Copiar enlace</button></div>';
   w.innerHTML=h2;
 }
 
@@ -1025,6 +1071,8 @@ document.addEventListener('click',function(ev){
   else if(act==='table-open')openTable(sid);
   else if(act==='table-start')startTable();
   else if(act==='table-leave')leaveTable();
+  else if(act==='table-wa')inviteWa(sid);
+  else if(act==='table-copy')inviteCopy(sid);
   else if(act==='vote')voteOp(sid,el.getAttribute('data-dir'));
   else if(act==='expel')toggleExpel(el.getAttribute('data-k'));
   else if(act==='send')sendMsg(el.getAttribute('data-p'));
@@ -1113,7 +1161,7 @@ function ensureProfile(user){
   });
 }
 function onUser(user){
-  if(!user){ACC=null;ME.points=0;ME.postDay='';ME.postsToday=0;authReady=true;leaveLocal();unlistenTables();renderMe();renderLobby();return;}
+  if(!user){ACC=null;ME.points=0;ME.postDay='';ME.postsToday=0;authReady=true;leaveLocal();unlistenTables();renderMe();renderLobby();if(PENDING){go('mesa');toast('Ingresá para entrar a la mesa a la que te invitaron.');openAuth('mesa');}return;}
   ensureProfile(user).then(function(p){
     var g=(user.providerData||[]).some(function(x){return x&&x.providerId==='google.com';});
     ACC={uid:user.uid,name:p.name,provider:g?'Google':'email'};
@@ -1121,6 +1169,7 @@ function onUser(user){
     pendingName=null;authReady=true;
     var open=!$('#auth').hidden,next=authNext;
     renderMe();listenTables();renderLobby();
+    if(PENDING){var pid=PENDING;PENDING=null;history.replaceState(null,'',location.pathname+location.hash);go('mesa');openTable(pid);}
     if(open){closeAuth();toast('Listo, '+ACC.name+'. Ya estás adentro.');if(next==='mesa')go('mesa');}
   }).catch(function(e){
     console.error(e);authReady=true;ACC=null;renderMe();
@@ -1149,6 +1198,3 @@ show(location.hash.slice(1));
 </script>
 </body>
 </html>
-
-   
-   
