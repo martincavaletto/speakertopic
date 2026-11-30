@@ -204,6 +204,17 @@ textarea:disabled{background:var(--surface-2);color:var(--muted)}
 @media (max-width:560px){.rank li{grid-template-columns:22px 1fr}.rk-c{grid-column:2}}
 .rk-tag{font-weight:500;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:4px;background:var(--surface)}
 
+#dlg{z-index:60}
+#dlg-card{max-width:560px}
+#dlg-card textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);resize:vertical}
+#dlg-card select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.legal{max-height:min(58vh,480px);overflow:auto;font-size:14px;display:flex;flex-direction:column;gap:6px;padding-right:6px}
+.legal h4{font-size:15px;margin-top:8px}
+.legal ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.rep-link{font-size:12px;color:var(--muted);align-self:flex-start}
+.warnlink{color:var(--accent)}
+.fine .link{font-size:inherit}
+
 /* Reglas */
 .stack{display:flex;flex-direction:column;gap:16px;max-width:760px}
 .stack ul{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
@@ -265,6 +276,8 @@ footer.fine{margin-top:36px;font-size:12.5px;color:var(--muted);max-width:80ch}
 </style>
 </head>
 <body>
+<div id="dlg" class="modal" hidden><div class="modal-card" id="dlg-card" role="dialog" aria-modal="true"></div></div>
+
 <div id="splash" role="status" aria-live="polite">
   <div class="splash-in">
     <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><polygon points="22,3 39,12.5 39,31.5 22,41 5,31.5 5,12.5" fill="var(--felt)"/></svg>
@@ -314,7 +327,7 @@ window.QUOTES=[
   <nav class="tabs" id="nav" aria-label="Secciones">
     <a href="#noticias" data-v="noticias">Noticias</a>
     <a href="#mesa" data-v="mesa">Mesa</a>
-    <a href="#reglas" data-v="reglas">Reglas del prototipo</a>
+    <a href="#reglas" data-v="reglas">Cómo funciona</a>
   </nav>
 
   <!-- NOTICIAS -->
@@ -370,7 +383,7 @@ window.QUOTES=[
 
   <!-- REGLAS -->
   <section id="v-reglas" hidden>
-    <div class="view-head"><div><h2>Reglas del prototipo</h2><p>Todos los números del planteo están acá. Cambialos y probá la mesa de nuevo. Cada mesa guarda las reglas de quien la abre.</p></div></div>
+    <div class="view-head"><div><h2>Cómo funciona</h2><p>Estas son las reglas de las mesas. Podés cambiarlas para las mesas que abras: cada mesa guarda las reglas de quien la abre.</p></div></div>
     <div class="rules-grid" id="rules"></div>
     <div class="note rate" id="rate-note"></div>
     <div class="rules-grid" style="margin-top:22px">
@@ -390,14 +403,14 @@ window.QUOTES=[
     </div>
   </section>
 
-  <footer class="fine">Prototipo. Las noticias marcadas como ejemplo son inventadas. Las cuentas, los puntos, las noticias y las mesas se guardan en Firebase y las ven todas las personas conectadas. El contador de visitas cuenta los clics en «Leer la nota completa» hechos desde esta página.</footer>
+  <footer class="fine">Las noticias marcadas como ejemplo son inventadas. El contador de visitas cuenta los clics en «Leer la nota completa» hechos desde esta página. <button class="link" type="button" data-act="legal">Normas y privacidad</button></footer>
 </div>
 <div id="toast" role="status" hidden></div>
 <div id="auth" class="modal" hidden><div class="modal-card" id="auth-card" role="dialog" aria-modal="true" aria-labelledby="auth-t"></div></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, signOut, sendPasswordResetEmail, sendEmailVerification } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, collection, query, orderBy, limit, onSnapshot, serverTimestamp, increment, runTransaction } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 (function(){
 'use strict';
@@ -425,7 +438,7 @@ var LEVELS=[{n:1,name:'Parroquiano',min:0},{n:2,name:'Habitué',min:40},{n:3,nam
 function levelOf(p){var l=LEVELS[0];LEVELS.forEach(function(x){if(p>=x.min)l=x;});return l;}
 function acctHTML(){
   if(!authReady)return '<div class="acct"><span class="hint">Conectando…</span></div>';
-  return ACC?'<div class="acct"><b>'+esc(ACC.name)+'</b><span class="hint">con '+esc(ACC.provider)+'</span><button class="link" data-act="logout">Salir</button></div>'
+  return ACC?'<div class="acct"><b>'+esc(ACC.name)+'</b><span class="hint">con '+esc(ACC.provider)+'</span>'+(ACC.verified?'':'<button class="link warnlink" data-act="verify">Verificá tu correo</button>')+'<button class="link" data-act="logout">Salir</button></div>'
     :'<div class="acct"><button class="btn" data-act="auth-open">Ingresar o registrarme</button><span class="hint">Gratis, con Google o email</span></div>';
 }
 function renderMe(){
@@ -653,6 +666,94 @@ function renderRank(){
   if(b){b.innerHTML=h;b.hidden=!!TID;}
 }
 
+/* ---------- Normas, denuncias y verificación de correo ---------- */
+var CONTACT='';  /* poné acá el correo de contacto del sitio, por ejemplo 'hola@tudominio.com' */
+var REPORTED={};try{REPORTED=JSON.parse(localStorage.getItem('mesa_rep')||'{}')||{};}catch(e){}
+var AUTHUSER=null;
+function dlg(html){
+  $('#dlg-card').innerHTML=html;$('#dlg').hidden=false;
+  setTimeout(function(){var f=$('#dlg-card select,#dlg-card button');if(f)f.focus();},30);
+}
+function dlgClose(){$('#dlg').hidden=true;$('#dlg-card').innerHTML='';}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#dlg').hidden)dlgClose();});
+$('#dlg').addEventListener('click',function(e){if(e.target===this)dlgClose();});
+
+/* normas y privacidad */
+function legalHTML(){
+  var who=CONTACT?'<b>'+esc(CONTACT)+'</b>':'la persona que administra el sitio';
+  return '<h3>Normas y privacidad</h3><div class="legal">'+
+  '<h4>Normas de convivencia</h4><ul>'+
+  '<li>Debatí las ideas, no a las personas. Nada de insultos, amenazas ni acoso.</li>'+
+  '<li>No se permite discriminar ni incitar al odio por origen, género, orientación sexual, religión, discapacidad u otra condición.</li>'+
+  '<li>No publiques datos personales de otras personas, ni spam, publicidad o estafas.</li>'+
+  '<li>No publiques contenido ilegal ni que perjudique a menores.</li>'+
+  '<li>Las malas palabras restan puntos y la mesa puede expulsar a quien se salga del tema. Quien infrinja las normas puede perder puntos, ser expulsado de una mesa o ver suspendida su cuenta.</li>'+
+  '<li>Podés denunciar una opinión o una noticia con el botón «Denunciar». Las denuncias las revisa la administración del sitio.</li></ul>'+
+  '<h4>Qué datos guardamos</h4><ul>'+
+  '<li>Tu nombre en la mesa, tu correo, el método con el que ingresaste (Google o correo) y tus puntos.</li>'+
+  '<li>Las noticias que publicás, tus opiniones y votos en las mesas, y las denuncias que enviás.</li>'+
+  '<li>En tu navegador se guardan tu sesión y tus preferencias (sonido, reglas). No usamos publicidad ni vendemos tus datos.</li></ul>'+
+  '<h4>Quién ve qué</h4><ul>'+
+  '<li>Tu nombre en la mesa, tu nivel, tus opiniones y las noticias que publicás los ven las demás personas registradas.</li>'+
+  '<li>Tu correo no se muestra a otras personas.</li></ul>'+
+  '<h4>Dónde se guardan</h4><ul>'+
+  '<li>Los datos se guardan en Firebase, un servicio de Google, en sus servidores.</li>'+
+  '<li>Cuando pegás un link para completar el titular y el copete, ese link se envía a un servicio externo (microlink.io) que lee la página. Si invitás por WhatsApp, el mensaje lo manejás vos en tu aplicación.</li></ul>'+
+  '<h4>Tus derechos</h4><ul>'+
+  '<li>Podés pedir ver, corregir o borrar tus datos y tu cuenta escribiendo a '+who+'.</li>'+
+  '<li>El sitio es para personas mayores de 18 años.</li></ul>'+
+  '</div><div class="result-actions"><button class="btn" data-act="dlg-close">Entendido</button></div>';
+}
+function openLegal(){dlg(legalHTML());}
+
+/* verificación de correo */
+function needVerified(){if(!ACC||ACC.verified)return false;verifyDlg();return true;}
+function verifyDlg(msg){
+  dlg('<h3>Verificá tu correo</h3><p>Para publicar, sentarte en una mesa o votar tenés que confirmar tu correo'+(AUTHUSER&&AUTHUSER.email?' (<b>'+esc(AUTHUSER.email)+'</b>)':'')+'. Abrí el enlace del mensaje que te enviamos y después tocá «Ya lo verifiqué». Si no lo ves, revisá la carpeta de spam.</p>'+
+    '<div class="hint" id="vf-msg" role="status">'+esc(msg||'')+'</div>'+
+    '<div class="result-actions"><button class="btn" data-act="verify-recheck">Ya lo verifiqué</button><button class="btn ghost" data-act="verify-resend">Reenviar el correo</button></div>'+
+    '<button class="link" type="button" data-act="dlg-close">Cerrar</button>');
+}
+function verifyRecheck(){
+  if(!AUTHUSER||!ACC)return;
+  Promise.resolve(AUTHUSER.reload()).then(function(){return AUTHUSER.getIdToken(true);}).then(function(){
+    if(AUTHUSER.emailVerified){ACC.verified=true;renderMe();dlgClose();toast('Listo, tu correo quedó verificado.');}
+    else verifyDlg('Todavía no figura como verificado. Abrí el enlace del correo y probá de nuevo.');
+  }).catch(function(e){verifyDlg(fbError(e));});
+}
+function verifyResend(){
+  if(!AUTHUSER)return;
+  sendEmailVerification(AUTHUSER).then(function(){verifyDlg('Te lo reenviamos. Puede tardar un minuto.');})
+    .catch(function(e){verifyDlg(e&&e.code==='auth/too-many-requests'?'Pediste demasiados correos seguidos. Esperá unos minutos y probá de nuevo.':fbError(e));});
+}
+
+/* denuncias */
+var REASONS=[['insulto','Insultos o agresiones'],['odio','Discriminación u odio'],['spam','Spam o publicidad'],['falso','Información falsa'],['otro','Otro motivo']];
+function openReport(kind,id){
+  if(!ACC)return openAuth(null);
+  if(needVerified())return;
+  if(REPORTED[kind+'_'+id]){toast('Ya enviaste una denuncia sobre esto.');return;}
+  dlg('<h3>Denunciar</h3><p class="hint">La denuncia llega a la administración del sitio, que la revisa. No se le avisa a la otra persona quién denunció.</p>'+
+    '<div id="rep-form"><label for="rep-reason">Motivo<select id="rep-reason">'+REASONS.map(function(r){return '<option value="'+r[0]+'">'+r[1]+'</option>';}).join('')+'</select></label>'+
+    '<label for="rep-note">Detalle (opcional)<textarea id="rep-note" rows="3" maxlength="300" placeholder="Contanos qué pasó"></textarea></label>'+
+    '<div class="warn" id="rep-msg" role="status"></div>'+
+    '<div class="result-actions"><button class="btn" type="button" data-act="report-send" data-kind="'+esc(kind)+'" data-id="'+esc(id)+'">Enviar denuncia</button><button class="btn ghost" type="button" data-act="dlg-close">Cancelar</button></div></div>');
+}
+function sendReport(kind,id){
+  var msg=$('#rep-msg'),t=null,uid='',snip='';
+  if(kind==='opinion'){OPS.forEach(function(o){if(o.id===id)t=o;});if(t){uid=t.uid;snip=String(t.text||'');}}
+  else{t=newsById(id);if(t){uid=t.authorUid||'';snip=String(t.title||'');}}
+  if(!t){msg.textContent='No encontramos eso para denunciar.';return;}
+  if(uid===ACC.uid){msg.textContent='No podés denunciarte a vos mismo.';return;}
+  var key=kind+'_'+id;
+  $$('#dlg-card button').forEach(function(b){b.disabled=true;});
+  setDoc(doc(db,'reports',ACC.uid+'_'+key),{kind:kind,targetId:String(id),tableId:kind==='opinion'?(TID||''):'',targetUid:uid,snippet:snip.slice(0,300),
+    reason:$('#rep-reason').value,note:$('#rep-note').value.trim().slice(0,300),reporterUid:ACC.uid,reporterName:ACC.name,createdAt:serverTimestamp()})
+  .then(function(){REPORTED[key]=1;try{localStorage.setItem('mesa_rep',JSON.stringify(REPORTED));}catch(e){}dlgClose();toast('Gracias. Tu denuncia llegó a la administración.');})
+  .catch(function(e){console.error(e);$$('#dlg-card button').forEach(function(b){b.disabled=false;});
+    msg.textContent=(e&&e.code==='permission-denied')?'No se pudo enviar. Si ya denunciaste esto antes, no hace falta repetirlo.':fbError(e);});
+}
+
 /* ---------- Noticias ---------- */
 var filter='Todas';
 function renderChips(){
@@ -665,7 +766,7 @@ function renderFeed(){
     '<h3>'+esc(n.title)+'</h3><p>'+esc(n.lede)+'</p>'+
     '<div class="news-meta"><span>'+esc(host(n.url))+'</span><span>Publicó '+esc(n.author)+'</span><span><b id="vis-'+n.id+'">'+n.visits+'</b> visitas desde Mesa</span></div>'+
     '<div class="news-actions"><a class="btn ghost" href="'+esc(safeUrl(n.url))+'" target="_blank" rel="noopener noreferrer" data-act="visit" data-id="'+n.id+'">Leer la nota completa <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 5 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></a>'+
-    '<button class="btn" data-act="debate" data-id="'+n.id+'">Debatir en una mesa</button></div></article>';
+    '<button class="btn" data-act="debate" data-id="'+n.id+'">Debatir en una mesa</button>'+((n.example||(ACC&&n.authorUid===ACC.uid))?'':'<button class="link rep-link" data-act="report" data-kind="news" data-id="'+n.id+'">Denunciar</button>')+'</div></article>';
   }).join(''):'<p class="empty">Todavía no hay noticias en esta temática.</p>';
 }
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -683,6 +784,7 @@ $('#post-form').addEventListener('submit',function(ev){
   ev.preventDefault();
   var form=this;
   if(!ACC)return openAuth('post');
+  if(needVerified())return;
   if(postsToday()>=postLimit())return pfMsg('Llegaste al límite de hoy. Subí de nivel para publicar más.');
   var title=$('#pf-title').value.trim(),lede=$('#pf-lede').value.trim(),url=cleanUrl($('#pf-url').value.trim()),topic=$('#pf-topic').value;
   if(title.length<8)return pfMsg('Pegá el titular completo de la nota.');
@@ -731,7 +833,7 @@ function remInfo(deadline,total){var rem=Math.max(0,(deadline-now())/1000);retur
 var authNext=null,authMode='create';
 function renderAuth(){
   var c=authMode==='create';
-  $('#auth-card').innerHTML='<h3 id="auth-t">'+(c?'Creá tu cuenta':'Ingresá a tu cuenta')+'</h3><p class="hint">Hace falta una cuenta para publicar noticias y sentarte en una mesa.</p>'+
+  $('#auth-card').innerHTML='<h3 id="auth-t">'+(c?'Creá tu cuenta':'Ingresá a tu cuenta')+'</h3><p class="hint">Hace falta una cuenta para publicar noticias y sentarte en una mesa. Al continuar aceptás las <button class="link" type="button" data-act="legal">normas y la política de privacidad</button>.</p>'+
   '<button type="button" class="btn ghost wide" data-act="auth-google">Continuar con Google</button>'+
   '<div class="or">o con email</div>'+
   '<div class="seg" role="group" aria-label="Tipo de ingreso"><button type="button" data-act="auth-mode" data-mode="create" aria-pressed="'+c+'">Crear cuenta</button><button type="button" data-act="auth-mode" data-mode="login" aria-pressed="'+(!c)+'">Ya tengo cuenta</button></div>'+
@@ -918,6 +1020,7 @@ function renderLobby(){
 function createTable(){
   if(!authReady)return;
   if(!ACC)return openAuth('mesa');
+  if(needVerified())return;
   if(TID)return;
   var n=newsById(selNews),pl={};pl[ACC.uid]=newPlayer();
   $('#mesa-btn').disabled=true;
@@ -928,6 +1031,7 @@ function createTable(){
 }
 function joinTable(id){
   if(!ACC)return openAuth('mesa');
+  if(needVerified())return;
   if(TID&&TID!==id)return;
   var ref=doc(db,'tables',id);
   runTransaction(db,function(tx){return tx.get(ref).then(function(s){
@@ -1098,7 +1202,7 @@ function opHTML(o){
   var mine=!!ACC&&o.uid===ACC.uid,my=BAL[o.id]||null,words=(T&&T.cfg&&T.cfg.badWords)||S.badWords;
   return '<article class="op'+(mine?' mine':'')+(o.flag?' flag':'')+'"><header><span class="av">'+esc(String(o.name||'?').charAt(0))+'</span><b>'+esc(o.name||'')+(mine?' <span class="meta">(vos)</span>':'')+'</b><span class="meta">'+(o.words||0)+' palabras</span></header><p>'+esc(maskBad(String(o.text||''),words))+'</p>'+extras(o)+
     '<div class="vote-row"><button class="vote f" data-act="vote" data-id="'+esc(o.id)+'" data-dir="f" aria-pressed="'+(my==='f')+'"'+(mine?' disabled':'')+'>A favor <b>'+(o.fav||0)+'</b></button>'+
-    '<button class="vote a" data-act="vote" data-id="'+esc(o.id)+'" data-dir="a" aria-pressed="'+(my==='a')+'"'+(mine?' disabled':'')+'>En contra <b>'+(o.against||0)+'</b></button></div></article>';
+    '<button class="vote a" data-act="vote" data-id="'+esc(o.id)+'" data-dir="a" aria-pressed="'+(my==='a')+'"'+(mine?' disabled':'')+'>En contra <b>'+(o.against||0)+'</b></button>'+(mine?'':'<button class="link rep-link" data-act="report" data-kind="opinion" data-id="'+esc(o.id)+'">Denunciar</button>')+'</div></article>';
 }
 function renderLog(){
   var el=$('#log');if(!T){el.innerHTML='';return;}
@@ -1298,6 +1402,13 @@ document.addEventListener('click',function(ev){
   else if(act==='table-leave')leaveTable();
   else if(act==='table-wa')inviteWa(sid);
   else if(act==='table-copy')inviteCopy(sid);
+  else if(act==='legal')openLegal();
+  else if(act==='dlg-close')dlgClose();
+  else if(act==='verify')verifyDlg();
+  else if(act==='verify-recheck')verifyRecheck();
+  else if(act==='verify-resend')verifyResend();
+  else if(act==='report')openReport(el.getAttribute('data-kind'),sid);
+  else if(act==='report-send')sendReport(el.getAttribute('data-kind'),sid);
   else if(act==='vote')voteOp(sid,el.getAttribute('data-dir'));
   else if(act==='expel')toggleExpel(el.getAttribute('data-k'));
   else if(act==='send')sendMsg(el.getAttribute('data-p'));
@@ -1357,7 +1468,7 @@ var FB={
   google:function(){return signInWithPopup(auth,new GoogleAuthProvider());},
   signUp:function(name,mail,pass){
     pendingName=name;
-    return createUserWithEmailAndPassword(auth,mail,pass).then(function(c){return updateProfile(c.user,{displayName:name}).catch(function(){});}).catch(function(e){pendingName=null;throw e;});
+    return createUserWithEmailAndPassword(auth,mail,pass).then(function(c){return updateProfile(c.user,{displayName:name}).catch(function(){}).then(function(){return sendEmailVerification(c.user).catch(function(){});});}).catch(function(e){pendingName=null;throw e;});
   },
   signIn:function(mail,pass){return signInWithEmailAndPassword(auth,mail,pass);},
   reset:function(mail){return sendPasswordResetEmail(auth,mail);},
@@ -1386,16 +1497,16 @@ function ensureProfile(user){
   });
 }
 function onUser(user){
-  if(!user){ACC=null;ME.points=0;ME.postDay='';ME.postsToday=0;authReady=true;leaveLocal();unlistenTables();renderMe();renderLobby();if(PENDING){go('mesa');toast('Ingresá para entrar a la mesa a la que te invitaron.');openAuth('mesa');}return;}
+  if(!user){ACC=null;ME.points=0;ME.postDay='';ME.postsToday=0;authReady=true;AUTHUSER=null;leaveLocal();unlistenTables();renderMe();renderLobby();if(PENDING){go('mesa');toast('Ingresá para entrar a la mesa a la que te invitaron.');openAuth('mesa');}return;}
   ensureProfile(user).then(function(p){
     var g=(user.providerData||[]).some(function(x){return x&&x.providerId==='google.com';});
-    ACC={uid:user.uid,name:p.name,provider:g?'Google':'email'};
+    ACC={uid:user.uid,name:p.name,provider:g?'Google':'email',verified:!!user.emailVerified};AUTHUSER=user;
     ME.points=+p.points||0;ME.postDay=p.postDay||'';ME.postsToday=+p.postsToday||0;
     pendingName=null;authReady=true;
     var open=!$('#auth').hidden,next=authNext;
     renderMe();listenTables();renderLobby();
     if(PENDING){var pid=PENDING;PENDING=null;history.replaceState(null,'',location.pathname+location.hash);go('mesa');openTable(pid);}
-    if(open){closeAuth();toast('Listo, '+ACC.name+'. Ya estás adentro.');if(next==='mesa')go('mesa');}
+    if(open){closeAuth();toast('Listo, '+ACC.name+'. Ya estás adentro.');if(next==='mesa')go('mesa');if(!ACC.verified)setTimeout(function(){verifyDlg();},500);}
   }).catch(function(e){
     console.error(e);authReady=true;ACC=null;renderMe();
     if(!$('#auth').hidden){authMsg(fbError(e));authBusy(false);}else toast(fbError(e));
@@ -1404,7 +1515,7 @@ function onUser(user){
 }
 function listenNews(){
   onSnapshot(query(collection(db,'news'),orderBy('createdAt','desc'),limit(60)),function(snap){
-    REAL=snap.docs.map(function(d){var x=d.data();return {id:d.id,topic:String(x.topic||''),title:String(x.title||''),lede:String(x.lede||''),url:String(x.url||''),author:String(x.author||'Anónimo'),visits:+x.visits||0};});
+    REAL=snap.docs.map(function(d){var x=d.data();return {id:d.id,topic:String(x.topic||''),title:String(x.title||''),lede:String(x.lede||''),url:String(x.url||''),author:String(x.author||'Anónimo'),authorUid:String(x.authorUid||''),visits:+x.visits||0};});
     NEWS.splice(0,NEWS.length);REAL.concat(EXAMPLES).forEach(function(n){NEWS.push(n);});
     renderFeed();renderMesaSelect();renderRank();
   },function(e){console.error(e);toast('No se pudieron cargar las noticias compartidas: '+fbError(e));});
