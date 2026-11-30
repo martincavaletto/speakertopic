@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>html{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Mesa de Debate</title>
+<meta name="description" content="Debatí las noticias con personas reales, como en una mesa de café. Hablan por turnos y el público vota el mejor argumento.">
+<meta name="theme-color" content="#C23742">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mesa de Debate">
+<meta property="og:locale" content="es_AR">
+<meta property="og:title" content="Mesa de Debate: debatí la noticia como en una mesa de café">
+<meta property="og:description" content="Sentate a una mesa con personas reales, hablá por turnos y el público vota el mejor argumento.">
+<meta property="og:url" content="https://martincavaletto.github.io/speakertopic/">
+<meta property="og:image" content="https://martincavaletto.github.io/speakertopic/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpolygon points='22,3 39,12.5 39,31.5 22,41 5,31.5 5,12.5' fill='%23C23742'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <style>
 /* Layout: cabecera + pestañas; la mesa hexagonal manda en la vista Mesa, con la consola de turno al costado. */
@@ -523,7 +536,7 @@ $('#pf-url').addEventListener('paste',function(){setTimeout(autofill,50);});
 
 /* ---------- Sonido y música ---------- */
 var SND={on:true,music:'none',vol:.5,ctx:null,master:null,stop:null,el:null,fileUrl:null,playing:false};
-try{var sv=JSON.parse(localStorage.getItem('mesa_snd')||'{}');if(sv.on===false)SND.on=false;if(sv.music&&sv.music!=='file')SND.music=sv.music;if(typeof sv.vol==='number')SND.vol=Math.min(1,Math.max(0,sv.vol));}catch(e){}
+try{var sv=JSON.parse(localStorage.getItem('mesa_snd')||'{}');if(sv.on===false)SND.on=false;if(sv.music==='rain')sv.music='jazz';if(sv.music==='calm')sv.music='yoga';if(sv.music&&sv.music!=='file')SND.music=sv.music;if(typeof sv.vol==='number')SND.vol=Math.min(1,Math.max(0,sv.vol));}catch(e){}
 function sndSave(){try{localStorage.setItem('mesa_snd',JSON.stringify({on:SND.on,music:SND.music,vol:SND.vol}));}catch(e){}}
 function actx(){
   if(!SND.ctx){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;SND.ctx=new C();SND.master=SND.ctx.createGain();SND.master.gain.value=SND.vol*.5;SND.master.connect(SND.ctx.destination);}
@@ -554,21 +567,54 @@ function genCafe(c){
   chord();var t1=setInterval(chord,3400),t2=setInterval(mel,1700);
   return endBus(c,b,[t1,t2]);
 }
-function genRain(c){
-  var b=bus(c),len=c.sampleRate*2,buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);
-  for(var k=0;k<len;k++)d[k]=Math.random()*2-1;
-  function layer(freq,q,vol,type){var s=c.createBufferSource();s.buffer=buf;s.loop=true;var f=c.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;var g=c.createGain();g.gain.value=vol;s.connect(f);f.connect(g);g.connect(b);s.start();return s;}
-  var s1=layer(2200,.4,.5,'bandpass'),s2=layer(500,.7,.7,'lowpass');
-  return endBus(c,b,[],function(){try{s1.stop();s2.stop();}catch(e){}});
+var M2F=function(m){return 440*Math.pow(2,(m-69)/12);};
+function noiseBuf(c,sec){var len=Math.floor(c.sampleRate*sec),buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);for(var k=0;k<len;k++)d[k]=Math.random()*2-1;return buf;}
+/* jazz: contrabajo caminando, piano eléctrico suave, escobillas y alguna nota de solista (Dm9 - G13 - Cmaj9 - A7) */
+function genJazz(c){
+  var b=bus(c),bpm=92,beat=60/bpm,sw=beat*.66;
+  var chords=[
+    {bass:[38,41,45,44],voi:[53,57,60,64],sc:[74,77,79,81,84]},
+    {bass:[43,47,50,49],voi:[53,59,64,69],sc:[74,77,79,83,86]},
+    {bass:[48,52,55,46],voi:[52,59,62,67],sc:[76,79,81,84,88]},
+    {bass:[45,49,52,39],voi:[55,61,64,69],sc:[73,76,79,81,85]}
+  ];
+  var lpB=c.createBiquadFilter();lpB.type='lowpass';lpB.frequency.value=700;lpB.connect(b);
+  var lpP=c.createBiquadFilter();lpP.type='lowpass';lpP.frequency.value=2400;lpP.connect(b);
+  var hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=5500;hp.connect(b);
+  var nb=noiseBuf(c,1);
+  function brush(t,v){var s=c.createBufferSource();s.buffer=nb;var g=c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.14);s.connect(g);g.connect(hp);s.start(t,Math.random()*.8,.2);}
+  function piano(m,t,dur,v){tone(c,M2F(m),t,dur,'triangle',v,lpP);tone(c,M2F(m)*2,t,dur*.6,'sine',v*.3,lpP);}
+  var n=0,t0=c.currentTime+.15;
+  function playBeat(k,t){
+    var ch=chords[Math.floor(k/4)%4],bi=k%4;
+    tone(c,M2F(ch.bass[bi]),t,beat*.95,'triangle',.22,lpB);          /* contrabajo */
+    brush(t,.05);if(bi%2===1)brush(t+sw,.035);                       /* escobillas con swing */
+    if(bi===0){ch.voi.forEach(function(m,x){piano(m,t+x*.012,1.1,.035);});}  /* acorde en el 1 */
+    if(bi===1){ch.voi.slice(1).forEach(function(m,x){piano(m,t+sw+x*.012,.8,.03);});}  /* y en el "y" del 2 */
+    if(Math.random()<.35){var m=ch.sc[Math.floor(Math.random()*ch.sc.length)];tone(c,M2F(m),t+(Math.random()<.5?0:sw),beat*1.1,'sine',.05,lpP);}
+  }
+  function sched(){while(t0+n*beat<c.currentTime+.7){playBeat(n,t0+n*beat);n++;}}
+  sched();var iv=setInterval(sched,150);
+  return endBus(c,b,[iv]);
 }
-function genCalm(c){
-  var b=bus(c),oscs=[],fr=[110,164.8,220,277.2,329.6];
-  fr.forEach(function(f,k){
-    var o=c.createOscillator(),g=c.createGain(),l=c.createOscillator(),lg=c.createGain();
-    o.type='sine';o.frequency.value=f*(1+(k%2?.002:-.002));g.gain.value=.05;
-    l.frequency.value=.04+k*.013;lg.gain.value=.04;l.connect(lg);lg.connect(g.gain);o.connect(g);g.connect(b);o.start();l.start();oscs.push(o,l);
+/* yoga: bordón tipo tanpura, cuencos tibetanos y un colchón suave de fondo */
+function genYoga(c){
+  var b=bus(c),oscs=[],lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;lp.connect(b);
+  [[65.41,.07],[98,.05],[130.8,.04]].forEach(function(p,k){
+    [-.0015,.0015].forEach(function(dt){
+      var o=c.createOscillator(),g=c.createGain(),l=c.createOscillator(),lg=c.createGain();
+      o.type=k?'sine':'triangle';o.frequency.value=p[0]*(1+dt);g.gain.value=p[1]/2;
+      l.frequency.value=.05+k*.02;lg.gain.value=p[1]/3;l.connect(lg);lg.connect(g.gain);o.connect(g);g.connect(lp);o.start();l.start();oscs.push(o,l);
+    });
   });
-  return endBus(c,b,[],function(){oscs.forEach(function(o){try{o.stop();}catch(e){}});});
+  var pl=[98,130.8,130.8,65.41],pi=0;
+  function pluck(){var t=c.currentTime+.05,f=pl[pi++%4];tone(c,f,t,3.6,'triangle',.05,lp);tone(c,f*2,t,2.4,'sine',.02,lp);tone(c,f*3,t,1.6,'sine',.01,lp);}
+  function bowl(){
+    var t=c.currentTime+.05,f=[264,330,396,297][Math.floor(Math.random()*4)];
+    tone(c,f,t,9,'sine',.05,b);tone(c,f*2.76,t,6,'sine',.018,b);tone(c,f*5.4,t,3.5,'sine',.008,b);
+  }
+  pluck();var t1=setInterval(pluck,3600),t2=setInterval(bowl,13000),t3=setTimeout(bowl,2500);
+  return endBus(c,b,[t1,t2,t3],function(){oscs.forEach(function(o){try{o.stop();}catch(e){}});});
 }
 function stopMusic(){
   if(SND.stop){SND.stop();SND.stop=null;}
@@ -579,7 +625,7 @@ function startMusic(){
   stopMusic();var k=SND.music;if(k==='none')return;
   if(k==='file'){if(!SND.fileUrl)return;var a=new Audio(SND.fileUrl);a.loop=true;a.volume=SND.vol;a.play().catch(function(){toast('El navegador bloqueó la música. Tocá cualquier lugar de la página.');});SND.el=a;SND.playing=true;return;}
   var c=actx();if(!c)return;
-  SND.stop=k==='cafe'?genCafe(c):k==='rain'?genRain(c):genCalm(c);SND.playing=true;
+  SND.stop=k==='cafe'?genCafe(c):k==='jazz'?genJazz(c):genYoga(c);SND.playing=true;
 }
 function setVol(v){SND.vol=v;if(SND.master)SND.master.gain.value=v*.5;if(SND.el)SND.el.volume=v;sndSave();}
 (function(){
@@ -1537,7 +1583,7 @@ show(location.hash.slice(1));
   <div id="snd-panel" class="panel" hidden>
     <label class="chk"><input type="checkbox" id="snd-on"> Sonido cuando llega una opinión</label>
     <label for="snd-music">Música de fondo
-      <select id="snd-music"><option value="none">Sin música</option><option value="cafe">Café suave</option><option value="rain">Lluvia</option><option value="calm">Calma</option><option value="file">Un archivo mío…</option></select>
+      <select id="snd-music"><option value="none">Sin música</option><option value="cafe">Café suave</option><option value="jazz">Jazz suave</option><option value="yoga">Yoga y meditación</option><option value="file">Un archivo mío…</option></select>
     </label>
     <label for="snd-vol">Volumen<input type="range" id="snd-vol" min="0" max="100" step="5"></label>
     <input type="file" id="snd-file" accept="audio/*" hidden>
