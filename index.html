@@ -192,6 +192,18 @@ textarea:disabled{background:var(--surface-2);color:var(--muted)}
 .quote .q-h{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px;font-weight:600}
 @media (prefers-reduced-motion:reduce){#splash,.quote{transition:none}}
 
+.rank{margin-bottom:16px;display:flex;flex-direction:column;gap:10px}
+.rank h3{font-size:17px}
+.rank ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rank li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;font-size:14px}
+.rk-n{font-family:var(--font-mono);color:var(--muted);font-weight:600}
+.rk-p{position:relative;display:block;padding:4px 8px;overflow:hidden;font-weight:600;z-index:0}
+.rk-p i{position:absolute;top:0;bottom:0;left:0;background:var(--line);opacity:.55;border-radius:6px;z-index:-1}
+.rk-c{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.rk-c b{font-family:var(--font-mono);color:var(--ink);font-weight:600}
+@media (max-width:560px){.rank li{grid-template-columns:22px 1fr}.rk-c{grid-column:2}}
+.rk-tag{font-weight:500;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:4px;background:var(--surface)}
+
 /* Reglas */
 .stack{display:flex;flex-direction:column;gap:16px;max-width:760px}
 .stack ul{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
@@ -311,6 +323,7 @@ window.QUOTES=[
     <div class="news-layout">
       <div>
         <div class="chips" id="chips" role="group" aria-label="Filtrar por temática"></div>
+        <div id="rank-news"></div>
         <div id="feed"></div>
       </div>
       <form id="post-form" class="panel" novalidate>
@@ -336,6 +349,7 @@ window.QUOTES=[
         <button class="btn" id="mesa-btn" data-act="table-create">Abrir una mesa nueva</button>
       </div>
     </div>
+    <div id="rank-mesa"></div>
     <div id="lobby"></div>
     <div id="table-view" hidden>
       <div class="mesa-grid">
@@ -484,12 +498,12 @@ function autofill(){
   autoMsg('Buscando el titular y el copete…');
   fetch('https://api.microlink.io/?url='+encodeURIComponent(u),{signal:ctl.signal}).then(function(r){return r.json();}).then(function(j){
     clearTimeout(to);if(seq!==autoSeq)return;
-    var d=j&&j.status==='success'&&j.data;if(!d||!(d.title||d.description)){autoMsg('No pudimos leer esa página. Completá el titular y el copete a mano.');return;}
+    var d=j&&j.status==='success'&&j.data;if(!d||!(d.title||d.description)){autoMsg(socialName(u)?'Las redes sociales casi nunca dejan leer el contenido. Copiá el texto de la publicación como titular y copete.':'No pudimos leer esa página. Completá el titular y el copete a mano.');return;}
     var ok=false;
     if(d.title&&(!ti.value.trim()||ti.value===autoFilled.title)){autoFilled.title=cleanTxt(d.title,160);ti.value=autoFilled.title;ok=true;}
     if(d.description&&(!le.value.trim()||le.value===autoFilled.lede)){autoFilled.lede=cleanTxt(d.description,400);le.value=autoFilled.lede;ok=true;}
-    autoMsg(ok?'Listo. Revisá el titular y el copete y corregí lo que haga falta.':'Ya tenías texto escrito, lo dejamos como estaba.');
-  }).catch(function(){clearTimeout(to);if(seq===autoSeq)autoMsg('No pudimos leer esa página. Completá el titular y el copete a mano.');});
+    autoMsg(ok?'Listo. Revisá el titular y el copete y corregí lo que haga falta.'+(socialName(u)?' Es una red social: confirmá que el texto sea el de la publicación.':''):'Ya tenías texto escrito, lo dejamos como estaba.');
+  }).catch(function(){clearTimeout(to);if(seq===autoSeq)autoMsg(socialName(u)?'Las redes sociales casi nunca dejan leer el contenido. Copiá el texto de la publicación como titular y copete.':'No pudimos leer esa página. Completá el titular y el copete a mano.');});
 }
 $('#pf-url').addEventListener('change',autofill);
 $('#pf-url').addEventListener('paste',function(){setTimeout(autofill,50);});
@@ -601,6 +615,44 @@ function qStop(){clearInterval(qT);qT=null;var el=$('#m-quote');if(el){el.hidden
   var iv=setInterval(function(){var el=Date.now()-t0;if((authReady&&el>2800)||el>9000){clearInterval(iv);done();}},150);
 })();
 
+/* ---------- Ranking de portales ---------- */
+var SLD=['com','net','org','gob','gov','edu','co','mil'];
+function portal(url){
+  try{var h=new URL(url).hostname.toLowerCase().replace(/^www\./,'').split('.');
+    if(h.length>2){var n=(h[h.length-1].length===2&&SLD.indexOf(h[h.length-2])>=0)?3:2;h=h.slice(-n);}
+    return h.join('.');}catch(e){return '';}
+}
+var SOCIAL={'instagram.com':'Instagram','x.com':'X','twitter.com':'X','facebook.com':'Facebook','fb.watch':'Facebook','tiktok.com':'TikTok','youtube.com':'YouTube','youtu.be':'YouTube'};
+function socialName(url){return SOCIAL[portal(url)]||'';}
+/* saca los códigos de seguimiento que traen los links compartidos (Instagram, YouTube, redes) */
+function cleanUrl(u){
+  try{var x=new URL(u);if(!/^https?:$/.test(x.protocol))return u;
+    var del=['igsh','igshid','fbclid','gclid'].concat(socialName(u)?['si','feature','s','t','ref_src']:[]);
+    del.forEach(function(k){x.searchParams.delete(k);});
+    Array.from(x.searchParams.keys()).forEach(function(k){if(/^utm_/i.test(k))x.searchParams.delete(k);});
+    return x.toString().replace(/\?$/,'');}catch(e){return u;}
+}
+function rankData(){
+  var m={};
+  REAL.forEach(function(n){var p=portal(n.url);if(!p)return;var nm=SOCIAL[p]||p;var r=m[nm]||(m[nm]={p:nm,soc:!!SOCIAL[p],n:0,v:0});r.n++;r.v+=n.visits||0;});
+  return Object.keys(m).map(function(k){return m[k];}).sort(function(a,b){return b.n-a.n||b.v-a.v||a.p.localeCompare(b.p);}).slice(0,5);
+}
+function rankHTML(){
+  var d=rankData(),h='<section class="panel rank" aria-label="Portales más compartidos"><h3>Portales más compartidos</h3>';
+  if(!d.length)return h+'<p class="hint">Cuando se publiquen notas con link, acá van a aparecer los portales más compartidos.</p></section>';
+  var max=d[0].n;
+  h+='<ol>'+d.map(function(r,i){
+    return '<li><span class="rk-n">'+(i+1)+'</span><span class="rk-p">'+esc(r.p)+(r.soc?' <small class="rk-tag">red social</small>':'')+'<i style="width:'+Math.round(r.n/max*100)+'%"></i></span>'+
+      '<span class="rk-c"><b>'+r.n+'</b> '+(r.n===1?'nota':'notas')+' · <b>'+r.v+'</b> '+(r.v===1?'visita':'visitas')+'</span></li>';
+  }).join('')+'</ol><p class="hint">Según las últimas notas publicadas en la plataforma.</p></section>';
+  return h;
+}
+function renderRank(){
+  var h=rankHTML(),a=$('#rank-news'),b=$('#rank-mesa');
+  if(a)a.innerHTML=h;
+  if(b){b.innerHTML=h;b.hidden=!!TID;}
+}
+
 /* ---------- Noticias ---------- */
 var filter='Todas';
 function renderChips(){
@@ -632,7 +684,7 @@ $('#post-form').addEventListener('submit',function(ev){
   var form=this;
   if(!ACC)return openAuth('post');
   if(postsToday()>=postLimit())return pfMsg('Llegaste al límite de hoy. Subí de nivel para publicar más.');
-  var title=$('#pf-title').value.trim(),lede=$('#pf-lede').value.trim(),url=$('#pf-url').value.trim(),topic=$('#pf-topic').value;
+  var title=$('#pf-title').value.trim(),lede=$('#pf-lede').value.trim(),url=cleanUrl($('#pf-url').value.trim()),topic=$('#pf-topic').value;
   if(title.length<8)return pfMsg('Pegá el titular completo de la nota.');
   if(lede.length<20)return pfMsg('Agregá el copete de la nota.');
   var ok=false;try{ok=/^https?:$/.test(new URL(url).protocol)&&url.length<=500;}catch(e){}
@@ -855,7 +907,7 @@ function lobbyCard(t){
     '<div class="news-actions">'+btn+(!live?'<button class="btn ghost" data-act="table-wa" data-id="'+esc(t.id)+'">Invitar por WhatsApp</button>':'')+'</div></article>';
 }
 function renderLobby(){
-  var el=$('#lobby');
+  var el=$('#lobby');renderRank();
   if(!authReady){el.innerHTML='<p class="empty">Conectando…</p>';return;}
   if(!ACC){el.innerHTML='<div class="panel stack"><h3>Ingresá para sentarte a una mesa</h3><p class="hint">Las mesas son con personas reales. Necesitás una cuenta para abrir una, sentarte en una que esté abierta o votar las opiniones.</p><div class="result-actions"><button class="btn" data-act="auth-open">Ingresar o registrarme</button></div></div>';return;}
   var list=TL.filter(tableAlive);
@@ -905,7 +957,7 @@ function openTable(id){
     if(T){renderLog();renderRoster();if(T.status==='finished')renderResult();}
   },function(e){console.error(e);});
   unsubs.bal=onSnapshot(doc(db,'tables',id,'ballots',ACC.uid),function(s){BAL=(s.exists()&&s.data().votes)||{};if(T)renderLog();},function(e){console.error(e);});
-  $('#lobby').hidden=true;$('#table-view').hidden=false;
+  $('#lobby').hidden=true;$('#table-view').hidden=false;renderRank();
   clearInterval(beatT);beatT=setInterval(beat,20000);
   renderMesaHead();qShow();
 }
@@ -1354,7 +1406,7 @@ function listenNews(){
   onSnapshot(query(collection(db,'news'),orderBy('createdAt','desc'),limit(60)),function(snap){
     REAL=snap.docs.map(function(d){var x=d.data();return {id:d.id,topic:String(x.topic||''),title:String(x.title||''),lede:String(x.lede||''),url:String(x.url||''),author:String(x.author||'Anónimo'),visits:+x.visits||0};});
     NEWS.splice(0,NEWS.length);REAL.concat(EXAMPLES).forEach(function(n){NEWS.push(n);});
-    renderFeed();renderMesaSelect();
+    renderFeed();renderMesaSelect();renderRank();
   },function(e){console.error(e);toast('No se pudieron cargar las noticias compartidas: '+fbError(e));});
 }
 
@@ -1362,7 +1414,7 @@ function listenNews(){
 load();
 $('#m-host').innerHTML=composerHTML('m','');
 $('#pf-topic').innerHTML=TOPICS.map(function(t){return '<option>'+t+'</option>';}).join('');
-renderMe();renderChips();renderFeed();renderMesaSelect();renderRules();
+renderMe();renderChips();renderFeed();renderMesaSelect();renderRank();renderRules();
 renderLobby();updateWc('m');
 if(fbOk){onAuthStateChanged(auth,onUser);listenNews();}else{authReady=true;renderMe();toast('No se pudo conectar con Firebase.');}
 setInterval(function(){tableTick();if(++lobbyN%40===0&&!$('#lobby').hidden)renderLobby();},250);
