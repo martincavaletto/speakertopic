@@ -176,6 +176,22 @@ textarea:disabled{background:var(--surface-2);color:var(--muted)}
 #snd-panel label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
 #snd-panel .chk{flex-direction:row;align-items:center;gap:8px}
 
+#splash{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px;transition:opacity .45s ease;cursor:pointer}
+#splash.out{opacity:0;pointer-events:none}
+.splash-in{max-width:560px;display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center}
+.splash-in blockquote{margin:0}
+#splash-q{font-family:var(--font-display);font-size:clamp(20px,3.6vw,28px);line-height:1.3;font-weight:500;text-wrap:balance}
+#splash-a{margin-top:12px;color:var(--muted);font-size:14px}
+.splash-load{color:var(--muted);font-size:13px;font-family:var(--font-mono)}
+.quote{border-left:3px solid var(--accent);background:var(--surface);padding:14px 18px;border-radius:0 10px 10px 0;transition:opacity .25s ease}
+.quote.q-out{opacity:0}
+.quote blockquote{margin:0}
+.quote blockquote p{font-family:var(--font-display);font-size:17px;line-height:1.35;font-weight:500}
+.quote footer{margin-top:6px;font-size:13px;color:var(--muted)}
+.quote .tip{font-size:15px}
+.quote .q-h{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px;font-weight:600}
+@media (prefers-reduced-motion:reduce){#splash,.quote{transition:none}}
+
 /* Reglas */
 .stack{display:flex;flex-direction:column;gap:16px;max-width:760px}
 .stack ul{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
@@ -237,6 +253,44 @@ footer.fine{margin-top:36px;font-size:12.5px;color:var(--muted);max-width:80ch}
 </style>
 </head>
 <body>
+<div id="splash" role="status" aria-live="polite">
+  <div class="splash-in">
+    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><polygon points="22,3 39,12.5 39,31.5 22,41 5,31.5 5,12.5" fill="var(--felt)"/></svg>
+    <blockquote><p id="splash-q"></p><footer id="splash-a"></footer></blockquote>
+    <p class="splash-load">Preparando la mesa…</p>
+  </div>
+</div>
+<script>
+window.__t0=Date.now();
+window.QUOTES=[
+{t:"¿Qué es la tolerancia? Es el patrimonio de la humanidad. Todos estamos llenos de debilidades y errores; perdonémonos recíprocamente nuestras tonterías: es la primera ley de la naturaleza.",a:"Voltaire",w:"Diccionario filosófico"},
+{t:"Desapruebo lo que dices, pero defenderé hasta la muerte tu derecho a decirlo.",a:"Evelyn Beatrice Hall, resumiendo la actitud de Voltaire",w:"Los amigos de Voltaire"},
+{t:"Quien solo conoce su propio lado de la cuestión, conoce poco de ella.",a:"John Stuart Mill",w:"Sobre la libertad"},
+{t:"Es mejor debatir una cuestión sin resolverla que resolverla sin debatirla.",a:"Joseph Joubert"},
+{t:"Cuando me contradicen despiertan mi atención, no mi cólera: me acerco a quien me contradice, que me instruye.",a:"Michel de Montaigne",w:"Ensayos"},
+{t:"No reírse, no lamentarse, no detestar, sino comprender.",a:"Baruch Spinoza",w:"Tratado político"},
+{t:"¡Ten el valor de servirte de tu propio entendimiento!",a:"Immanuel Kant",w:"¿Qué es la Ilustración?"},
+{t:"El diálogo es una exigencia existencial.",a:"Paulo Freire",w:"Pedagogía del oprimido"},
+{t:"Nadie nace odiando a otra persona por el color de su piel, su origen o su religión. Para odiar, la gente tiene que aprender, y si pueden aprender a odiar, también se les puede enseñar a amar.",a:"Nelson Mandela",w:"El largo camino hacia la libertad"},
+{t:"La causa fundamental del problema es que, en el mundo moderno, los estúpidos están seguros de todo, mientras que los inteligentes están llenos de dudas.",a:"Bertrand Russell",w:"El triunfo de la estupidez, 1933"},
+{t:"Procura primero comprender y después ser comprendido.",a:"Stephen R. Covey",w:"Los 7 hábitos de la gente altamente efectiva"},
+{t:"Antes de responder, resumí con tus palabras lo que dijo la otra persona. Si siente que la entendiste, te va a escuchar mejor."},
+{t:"Discutí la idea, no a la persona."},
+{t:"Un dato, un ejemplo o una fuente valen más que un grito."},
+{t:"Reconocer un buen argumento del otro no te resta puntos: te da credibilidad."},
+{t:"Hay poco tiempo y pocas palabras: una idea por opinión, dicha con claridad."},
+{t:"Cambiar de opinión después de escuchar no es perder: es aprender."},
+{t:"Preguntá antes de suponer. A veces el desacuerdo es una palabra entendida de otra manera."},
+{t:"Podés votar a favor de quien piensa distinto a vos si argumentó mejor."}
+];
+(function(){
+  var Q=window.QUOTES.filter(function(x){return x.a;}),q=Q[Math.floor(Math.random()*Q.length)];
+  document.getElementById('splash-q').textContent='«'+q.t+'»';
+  document.getElementById('splash-a').textContent='— '+q.a+(q.w?', '+q.w:'');
+  setTimeout(function(){var s=document.getElementById('splash');if(s)s.remove();},14000);
+})();
+</script>
+
 <div class="wrap">
   <header class="top">
     <div class="brand">
@@ -291,6 +345,7 @@ footer.fine{margin-top:36px;font-size:12.5px;color:var(--muted);max-width:80ch}
         </div>
         <div>
           <div class="panel" id="m-wait" hidden></div>
+          <div class="quote" id="m-quote" hidden aria-live="off"></div>
           <div class="panel" id="m-host" hidden></div>
           <div class="log" id="log" aria-label="Opiniones de la mesa"></div>
         </div>
@@ -520,6 +575,30 @@ function setVol(v){SND.vol=v;if(SND.master)SND.master.gain.value=v*.5;if(SND.el)
   file.addEventListener('cancel',function(){sel.value=SND.music;});
   /* los navegadores exigen un toque antes de reproducir: se retoma con la primera interacción */
   document.addEventListener('pointerdown',function(){if(SND.music!=='none'&&!SND.playing)startMusic();},{once:true});
+})();
+
+/* ---------- Frases y consejos ---------- */
+var QI=-1,qT=null;
+function qPick(){var Q=window.QUOTES||[];if(!Q.length)return null;var n;do{n=Math.floor(Math.random()*Q.length);}while(n===QI&&Q.length>1);QI=n;return Q[n];}
+function qHTML(q){return '<div class="q-h">Mientras esperan</div>'+(q.a?'<blockquote><p>«'+esc(q.t)+'»</p><footer>— '+esc(q.a)+(q.w?', <i>'+esc(q.w)+'</i>':'')+'</footer></blockquote>':'<p class="tip"><b>Para debatir mejor:</b> '+esc(q.t)+'</p>');}
+function qNext(){
+  var el=$('#m-quote'),q=qPick();if(!el||!q)return;
+  if(!el.innerHTML){el.innerHTML=qHTML(q);return;}
+  el.classList.add('q-out');setTimeout(function(){el.innerHTML=qHTML(q);el.classList.remove('q-out');},260);
+}
+function qShow(){
+  var el=$('#m-quote');if(!el)return;
+  var vis=!!TID&&(!T||T.status==='waiting');el.hidden=!vis;
+  if(!vis){clearInterval(qT);qT=null;return;}
+  if(!qT){qNext();qT=setInterval(qNext,14000);}
+}
+function qStop(){clearInterval(qT);qT=null;var el=$('#m-quote');if(el){el.hidden=true;el.innerHTML='';}}
+(function(){
+  var sp=$('#splash');if(!sp)return;
+  var t0=window.__t0||Date.now();
+  function done(){sp.classList.add('out');setTimeout(function(){sp.remove();},500);}
+  sp.addEventListener('click',function(){if(authReady)done();});
+  var iv=setInterval(function(){var el=Date.now()-t0;if((authReady&&el>2800)||el>9000){clearInterval(iv);done();}},150);
 })();
 
 /* ---------- Noticias ---------- */
@@ -828,11 +907,11 @@ function openTable(id){
   unsubs.bal=onSnapshot(doc(db,'tables',id,'ballots',ACC.uid),function(s){BAL=(s.exists()&&s.data().votes)||{};if(T)renderLog();},function(e){console.error(e);});
   $('#lobby').hidden=true;$('#table-view').hidden=false;
   clearInterval(beatT);beatT=setInterval(beat,20000);
-  renderMesaHead();
+  renderMesaHead();qShow();
 }
 function closeTable(){
   ['table','ops','bal'].forEach(function(k){if(unsubs[k]){unsubs[k]();unsubs[k]=null;}});
-  clearInterval(beatT);beatT=null;
+  clearInterval(beatT);beatT=null;qStop();
 }
 function leaveLocal(){
   closeTable();TID=null;T=null;OPS=[];BAL={};
@@ -914,7 +993,7 @@ function renderMesaHead(){
 function renderWait(){
   var w=$('#m-wait'),h=$('#m-host');
   var waiting=T.status==='waiting',live=T.status==='live';
-  w.hidden=!waiting;h.hidden=!live;
+  w.hidden=!waiting;h.hidden=!live;qShow();
   if(!waiting)return;
   var act=activeIds(T),host=ACC&&T.hostUid===ACC.uid,pl=isPlayer(),free=act.length<T.maxSeats,h2='<h3>Sala de espera</h3><p>Hay <b>'+act.length+' de '+T.maxSeats+'</b> lugares ocupados. Con 2 personas ya se puede empezar.</p>';
   if(host)h2+='<div class="result-actions"><button class="btn" data-act="table-start"'+(act.length<2?' disabled':'')+'>Empezar el debate</button></div>'+(act.length<2?'<p class="hint">Falta al menos una persona más. Invitá a alguien con los botones de abajo.</p>':'');
