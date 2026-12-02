@@ -473,7 +473,7 @@ window.QUOTES=[
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, signOut, sendPasswordResetEmail, sendEmailVerification } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, collection, query, orderBy, limit, onSnapshot, serverTimestamp, increment, runTransaction } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, collection, query, orderBy, limit, onSnapshot, serverTimestamp, increment, deleteDoc, runTransaction } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 (function(){
 'use strict';
 var $=function(s,r){return (r||document).querySelector(s);};
@@ -822,6 +822,23 @@ function saveAvatar(){
   }).catch(function(e){console.error(e);$$('#dlg-card button').forEach(function(b){b.disabled=false;});var m=$('#av-msg');if(m)m.textContent=fbError(e);});
 }
 
+/* ---------- Borrar noticias propias ---------- */
+function ownNews(id){for(var i=0;i<REAL.length;i++)if(REAL[i].id===id&&ACC&&REAL[i].authorUid===ACC.uid)return REAL[i];return null;}
+function askDeleteNews(id){
+  var n=ownNews(id);if(!n)return;
+  dlg('<h3>¿Borrar esta noticia?</h3><p><b>'+esc(n.title)+'</b></p>'+
+    '<p class="hint">Se borra para todas las personas y no se puede deshacer. Las mesas que ya están abiertas sobre esta noticia siguen funcionando. El cupo de publicaciones del día no se devuelve.</p>'+
+    '<div class="warn" id="del-msg" role="status"></div>'+
+    '<div class="result-actions"><button class="btn" type="button" data-act="news-del-ok" data-id="'+esc(id)+'">Borrar noticia</button><button class="btn ghost" type="button" data-act="dlg-close">Cancelar</button></div>');
+  setTimeout(function(){var c=$('#dlg-card .ghost');if(c)c.focus();},60);
+}
+function deleteNews(id){
+  if(!ownNews(id))return;
+  $$('#dlg-card button').forEach(function(b){b.disabled=true;});
+  deleteDoc(doc(db,'news',id)).then(function(){dlgClose();toast('Noticia borrada.');})
+    .catch(function(e){console.error(e);$$('#dlg-card button').forEach(function(b){b.disabled=false;});var m=$('#del-msg');if(m)m.textContent=(e&&e.code==='permission-denied')?'No se pudo borrar. Solo podés borrar las noticias que publicaste vos.':fbError(e);});
+}
+
 /* ---------- Normas, denuncias y verificación de correo ---------- */
 var CONTACT='';  /* poné acá el correo de contacto del sitio, por ejemplo 'hola@tudominio.com' */
 var REPORTED={};try{REPORTED=JSON.parse(localStorage.getItem('mesa_rep')||'{}')||{};}catch(e){}
@@ -922,7 +939,7 @@ function renderFeed(){
     '<div class="news-main"><div class="news-text"><h3>'+esc(n.title)+'</h3><p>'+esc(n.lede)+'</p></div>'+(safeImg(n.image)?'<img class="news-thumb" src="'+esc(safeImg(n.image))+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="132" height="88">':'')+'</div>'+
     '<div class="news-meta"><span>'+esc(host(n.url))+'</span><span>Publicó '+esc(n.author)+'</span><span><b id="vis-'+n.id+'">'+n.visits+'</b> visitas desde Mesa</span></div>'+
     '<div class="news-actions"><a class="btn ghost" href="'+esc(safeUrl(n.url))+'" target="_blank" rel="noopener noreferrer" data-act="visit" data-id="'+n.id+'">Leer la nota completa <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 5 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></a>'+
-    '<button class="btn" data-act="debate" data-id="'+n.id+'">Debatir en una mesa</button>'+((n.example||(ACC&&n.authorUid===ACC.uid))?'':'<button class="link rep-link" data-act="report" data-kind="news" data-id="'+n.id+'">Denunciar</button>')+'</div></article>';
+    '<button class="btn" data-act="debate" data-id="'+n.id+'">Debatir en una mesa</button>'+(n.example?'':(ACC&&n.authorUid===ACC.uid)?'<button class="link rep-link" data-act="news-del" data-id="'+n.id+'">Borrar mi noticia</button>':'<button class="link rep-link" data-act="report" data-kind="news" data-id="'+n.id+'">Denunciar</button>')+'</div></article>';
   }).join(''):'<p class="empty">Todavía no hay noticias en esta temática.</p>';
 }
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -1566,6 +1583,8 @@ document.addEventListener('click',function(ev){
   else if(act==='table-wa')inviteWa(sid);
   else if(act==='table-copy')inviteCopy(sid);
   else if(act==='legal')openLegal();
+  else if(act==='news-del')askDeleteNews(sid);
+  else if(act==='news-del-ok')deleteNews(sid);
   else if(act==='img-remove')setImg('');
   else if(act==='avatar')openAvatar();
   else if(act==='av-color'){avDraft.c=+el.getAttribute('data-k');avRefresh();}
