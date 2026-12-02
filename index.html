@@ -276,6 +276,12 @@ textarea:disabled{background:var(--surface-2);color:var(--muted)}
 .pf-img>div{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 @media (max-width:560px){.news-main{flex-direction:column-reverse}.news-thumb{width:100%;height:150px}}
 
+#mesa-topic{display:flex;gap:16px;align-items:center}
+#mesa-topic .news-thumb{width:112px;height:76px}
+.topic-lbl{font-size:13px;color:var(--muted);font-weight:600}
+#mesa-topic .topic-title{font-size:26px;line-height:1.18;font-weight:700;letter-spacing:-.015em;max-width:42ch;margin-top:2px;text-wrap:balance}
+@media (max-width:560px){#mesa-topic{align-items:flex-start;gap:12px}#mesa-topic .news-thumb{width:84px;height:58px}#mesa-topic .topic-title{font-size:21px}}
+
 /* Reglas */
 .stack{display:flex;flex-direction:column;gap:16px;max-width:760px}
 .stack ul{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
@@ -418,7 +424,7 @@ window.QUOTES=[
   <!-- MESA -->
   <section id="v-mesa" hidden>
     <div class="view-head">
-      <div><h2>Mesas de debate</h2><p id="mesa-sub"></p></div>
+      <div><h2 id="mesa-h">Mesas de debate</h2><p id="mesa-sub"></p><div id="mesa-topic" hidden></div></div>
       <div class="head-actions">
         <label for="mesa-news">Noticia para una mesa nueva<select id="mesa-news"></select></label>
         <button class="btn" id="mesa-btn" data-act="table-create">Abrir una mesa nueva</button>
@@ -1317,7 +1323,18 @@ function renderMesaHead(){
     b.setAttribute('data-act',ACC?'table-create':'auth-open');
   }
   lab.hidden=inT;
-  $('#mesa-sub').textContent=inT?('Se debate: '+T.newsTitle):'Abrí una mesa sobre una noticia o sentate en una que ya esté abierta. Hablan por turnos, el público vota cada opinión y la mesa puede expulsar a quien se salga del tema.';
+  var sub=$('#mesa-sub'),hh=$('#mesa-h'),tp=$('#mesa-topic');
+  sub.textContent='Abrí una mesa sobre una noticia o sentate en una que ya esté abierta. Hablan por turnos, el público vota cada opinión y la mesa puede expulsar a quien se salga del tema.';
+  hh.hidden=inT;sub.hidden=inT;tp.hidden=!inT;
+  if(inT){
+    var nw=null;for(var q=0;q<REAL.length;q++)if(REAL[q].id===T.newsId)nw=REAL[q];
+    var im=nw?safeImg(nw.image):'',key=T.newsId+'|'+T.newsTitle+'|'+im;
+    if(tp.getAttribute('data-key')!==key){
+      tp.setAttribute('data-key',key);
+      tp.innerHTML=(im?'<img class="news-thumb" src="'+esc(im)+'" alt="" referrerpolicy="no-referrer" decoding="async" width="112" height="76">':'')+
+        '<div><span class="topic-lbl">Se debate</span><h2 class="topic-title">'+esc(T.newsTitle)+'</h2></div>';
+    }
+  }else tp.removeAttribute('data-key');
 }
 function renderWait(){
   var w=$('#m-wait'),h=$('#m-host');
