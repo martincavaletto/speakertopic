@@ -282,6 +282,28 @@ textarea:disabled{background:var(--surface-2);color:var(--muted)}
 #mesa-topic .topic-title{font-size:26px;line-height:1.18;font-weight:700;letter-spacing:-.015em;max-width:42ch;margin-top:2px;text-wrap:balance}
 @media (max-width:560px){#mesa-topic{align-items:flex-start;gap:12px}#mesa-topic .news-thumb{width:84px;height:58px}#mesa-topic .topic-title{font-size:21px}}
 
+.stance{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
+.stance-lbl{font-size:13px;font-weight:600}
+.stance-opts{display:flex;gap:6px}
+.chip-btn{font:inherit;font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.chip-btn[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.ficha{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px;display:flex;flex-direction:column;gap:14px}
+.ficha h3{font-size:20px}
+.ficha-t{font-weight:600;margin-top:4px;max-width:70ch}
+.ficha-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fc{border-left:3px solid var(--line);padding:2px 0 2px 14px;display:flex;flex-direction:column;gap:8px}
+.fc-favor{border-left-color:#2E8B62}
+.fc-contra{border-left-color:#C8602A}
+.fc-common{border-left-color:#C9A45C}
+.fc h4{font-size:16px}
+.fc h5{font-size:13px;color:var(--muted);font-weight:600;margin-top:4px}
+.fc ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.fc li{display:flex;flex-direction:column;gap:2px}
+.fc q{quotes:'«' '»';line-height:1.4}
+.ficha-by{font-size:12.5px;color:var(--muted)}
+.ficha-words{font-weight:600}
+@media (max-width:700px){.ficha-cols{grid-template-columns:1fr}}
+
 /* Reglas */
 .stack{display:flex;flex-direction:column;gap:16px;max-width:760px}
 .stack ul{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
@@ -439,6 +461,7 @@ window.QUOTES=[
           <div class="roster" id="roster"></div>
         </div>
         <div>
+          <div class="stance" id="m-stance" hidden></div>
           <div class="panel" id="m-wait" hidden></div>
           <div class="quote" id="m-quote" hidden aria-live="off"></div>
           <div class="panel" id="m-host" hidden></div>
@@ -451,7 +474,7 @@ window.QUOTES=[
 
   <!-- REGLAS -->
   <section id="v-reglas" hidden>
-    <div class="view-head"><div><h2>Cómo funciona</h2><p>Estas son las reglas de las mesas. Podés cambiarlas para las mesas que abras: cada mesa guarda las reglas de quien la abre.</p></div></div>
+    <div class="view-head"><div><h2>Cómo funciona</h2><p>Estas son las reglas de las mesas. Podés cambiarlas para las mesas que abras: cada mesa guarda las reglas de quien la abre. Las palabras no permitidas las define la administración del sitio y son las mismas para todas las mesas.</p></div></div>
     <div class="rules-grid" id="rules"></div>
     <div class="note rate" id="rate-note"></div>
     <div class="rules-grid" style="margin-top:22px">
@@ -845,6 +868,96 @@ function deleteNews(id){
     .catch(function(e){console.error(e);$$('#dlg-card button').forEach(function(b){b.disabled=false;});var m=$('#del-msg');if(m)m.textContent=(e&&e.code==='permission-denied')?'No se pudo borrar. Solo podés borrar las noticias que publicaste vos.':fbError(e);});
 }
 
+/* ---------- Postura y ficha de la mesa ---------- */
+var STANCES=[['favor','A favor'],['medio','Intermedia'],['contra','En contra']];
+function renderStance(){
+  var el=$('#m-stance');if(!el)return;
+  var show=!!(T&&ACC&&isActive()&&T.status!=='finished');el.hidden=!show;if(!show)return;
+  var cur=(T.players[ACC.uid]||{}).stance||'';
+  el.innerHTML='<span class="stance-lbl">Tu postura sobre la noticia</span><div class="stance-opts" role="group" aria-label="Tu postura sobre la noticia">'+
+    STANCES.map(function(o){return '<button type="button" class="chip-btn" data-act="stance" data-k="'+o[0]+'" aria-pressed="'+(cur===o[0])+'">'+o[1]+'</button>';}).join('')+'</div>'+
+    (cur?'':'<span class="hint">Marcala para que tus argumentos queden en la ficha final.</span>');
+}
+function setStance(k){
+  if(!TID||!T||!ACC||!isActive()||!STANCES.some(function(o){return o[0]===k;}))return;
+  var u={};u['players.'+ACC.uid+'.stance']=k;
+  updateDoc(doc(db,'tables',TID),u).catch(function(e){console.error(e);toast(fbError(e));});
+}
+var STOPW=('porque pero para como sobre entre desde hasta cuando donde tiene tienen tener hacer siempre nunca todos todas otros otras tambien ademas aunque mismo misma cosas cosa forma parte puede pueden poder debe deben deber creo pienso digo estar estan estoy esta estas este estos esto algo nada solo sola mucho mucha muchos muchas menos mejor peor ahora antes luego entonces pues segun dicen decir hace hacen hacia sino cada otro otra ellos ellas nosotros ustedes quien quienes cual cuales cuanto tanto tanta tantos veces haya hayan sido sera seria somos hubo sean tengo tenemos sabe saber creen parece claro verdad gente personas persona tema noticia mesa opinion argumento punto puntos lado lados manera caso casos vamos quiero quieren dijo dice dicho viene vienen tipo lugar momento mientras durante traves dentro fuera contra favor').split(' ');
+function wordsOf(text){var m=normT(text).match(/[a-z]{5,}/g)||[];return m.filter(function(w){return STOPW.indexOf(w)<0;});}
+function cut(t,n){t=String(t||'').trim();return t.length>n?t.slice(0,n-1).replace(/\s+\S*$/,'')+'…':t;}
+function fichaData(){
+  var ops=OPS.filter(function(o){return !o.flag&&o.text;});
+  var score=function(o){return (o.fav||0)-(o.against||0);};
+  var best=function(a,b){return score(b)-score(a)||(b.fav||0)-(a.fav||0)||(a.at||0)-(b.at||0);};
+  var by=function(s){return ops.filter(function(o){return o.stance===s;}).sort(best);};
+  var favor=by('favor'),contra=by('contra'),medio=by('medio');
+  var marked=favor.length+contra.length>0;
+  var common={};
+  if(marked){
+    var cf={},cc={};
+    favor.forEach(function(o){wordsOf(o.text).forEach(function(w){cf[w]=(cf[w]||0)+1;});});
+    contra.forEach(function(o){wordsOf(o.text).forEach(function(w){cc[w]=(cc[w]||0)+1;});});
+    Object.keys(cf).forEach(function(w){if(cc[w])common[w]=cf[w]+cc[w];});
+  }else{
+    var who={};
+    ops.forEach(function(o){wordsOf(o.text).forEach(function(w){(who[w]=who[w]||{})[o.uid]=(who[w][o.uid]||0)+1;});});
+    Object.keys(who).forEach(function(w){var n=Object.keys(who[w]).length;if(n>=2)common[w]=n*10+Object.keys(who[w]).reduce(function(s,k){return s+who[w][k];},0);});
+  }
+  var words=Object.keys(common).sort(function(a,b){return common[b]-common[a]||a.localeCompare(b);}).slice(0,6);
+  var calm=ops.filter(function(o){return (o.fav||0)>0&&!(o.against||0);}).sort(best).slice(0,2);
+  return {ops:ops,marked:marked,favor:favor.slice(0,3),contra:contra.slice(0,3),medio:medio.slice(0,2),
+    topVoted:ops.slice().sort(best).slice(0,3),mostQuestioned:ops.filter(function(o){return (o.against||0)>0;}).sort(function(a,b){return (b.against||0)-(a.against||0)||score(a)-score(b);}).slice(0,3),
+    calm:calm,words:words};
+}
+function fichaItem(o){return '<li><q>'+esc(cut(o.text,240))+'</q><span class="ficha-by">'+esc(o.name||'')+' · +'+(o.fav||0)+' −'+(o.against||0)+'</span></li>';}
+function fichaList(arr,empty){return arr.length?'<ul>'+arr.map(fichaItem).join('')+'</ul>':'<p class="hint">'+empty+'</p>';}
+var FICHA_TXT='';
+function fichaHTML(){
+  if(!T)return '';
+  var d=fichaData(),n=allIds(T).length;
+  if(!d.ops.length){FICHA_TXT='';return '';}
+  var left,right,ltitle,rtitle,lempty,rempty,lcls='fc-favor',rcls='fc-contra';
+  if(d.marked){ltitle='Argumentos a favor';rtitle='Argumentos en contra';left=d.favor;right=d.contra;lempty='Nadie defendió esta postura con argumentos.';rempty='Nadie defendió esta postura con argumentos.';}
+  else{ltitle='Lo más votado';rtitle='Lo más cuestionado';left=d.topVoted;right=d.mostQuestioned;lempty='Todavía no hubo votos.';rempty='Nadie recibió votos en contra.';}
+  var enc='';
+  if(d.calm.length)enc+='<h5>Ideas que casi nadie rechazó</h5>'+fichaList(d.calm,'');
+  if(d.marked&&d.medio.length)enc+='<h5>Posturas intermedias</h5>'+fichaList(d.medio,'');
+  if(d.words.length)enc+='<h5>'+(d.marked?'Temas que mencionaron ambos lados':'Temas que mencionaron varias personas')+'</h5><p class="ficha-words">'+d.words.map(esc).join(' · ')+'</p>';
+  if(!enc)enc='<p class="hint">No se encontraron coincidencias claras en esta mesa.</p>';
+  var line=function(arr){return arr.map(function(o){return '  - «'+cut(o.text,200)+'» ('+o.name+', +'+(o.fav||0)+' −'+(o.against||0)+')';}).join('\n')||'  (sin datos)';};
+  FICHA_TXT='Ficha de la mesa: '+T.newsTitle+'\n'+n+' participantes · '+d.ops.length+' opiniones\n\n'+ltitle+':\n'+line(left)+'\n\n'+rtitle+':\n'+line(right)+'\n\nPuntos de encuentro:\n'+
+    (d.calm.length?line(d.calm)+'\n':'')+(d.words.length?'  Temas en común: '+d.words.join(', ')+'\n':'');
+  return '<section class="ficha" aria-label="Ficha de la mesa"><header><h3>Ficha de la mesa</h3><p class="ficha-t">'+esc(T.newsTitle)+'</p><p class="hint">'+n+' participantes · '+d.ops.length+' opiniones</p></header>'+
+    '<div class="ficha-cols"><div class="fc '+lcls+'"><h4>'+ltitle+'</h4>'+fichaList(left,lempty)+'</div><div class="fc '+rcls+'"><h4>'+rtitle+'</h4>'+fichaList(right,rempty)+'</div></div>'+
+    '<div class="fc fc-common"><h4>Puntos de encuentro</h4>'+enc+'</div>'+
+    (d.marked?'':'<p class="hint">Nadie marcó su postura, así que se muestra lo más votado y lo más cuestionado.</p>')+
+    '<p class="hint">Ficha armada automáticamente con las posturas marcadas y los votos del público. No es una opinión del sitio.</p>'+
+    '<div class="result-actions"><button class="btn ghost" type="button" data-act="ficha-copy">Copiar ficha</button><button class="btn ghost" type="button" data-act="ficha-wa">Compartir por WhatsApp</button></div></section>';
+}
+function fichaCopy(){
+  if(!FICHA_TXT)return;
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(FICHA_TXT).then(function(){toast('Ficha copiada.');},function(){window.prompt('Copiá la ficha:',FICHA_TXT);});
+  else window.prompt('Copiá la ficha:',FICHA_TXT);
+}
+function fichaWa(){if(FICHA_TXT)window.open('https://wa.me/?text='+encodeURIComponent(FICHA_TXT+'\n'+location.origin+location.pathname),'_blank','noopener');}
+
+/* ---------- Palabras prohibidas: las define la administración ---------- */
+var BADW_DEFAULT='hdp, hijo de puta, hijos de puta, la puta madre, la concha de tu madre, mierda, pelotud*, forro*, idiota*, estupid*, imbecil*, puta*, puto*';
+var BADW=BADW_DEFAULT,BADPEN=10,BADSTR=2,unModeration=null;
+function listenModeration(){
+  try{
+    unModeration=onSnapshot(doc(db,'config','moderation'),function(s){
+      var d=s.exists()?s.data():{},v=d.badWords;
+      var pe=Number(d.badPenalty),st=Number(d.badStrikes);
+      BADPEN=(isFinite(pe)&&pe>=0&&pe<=100)?Math.round(pe):10;BADSTR=(isFinite(st)&&st>=1&&st<=10)?Math.round(st):2;
+      if(Array.isArray(v))v=v.join(',');
+      BADW=(typeof v==='string'&&v.trim())?v:BADW_DEFAULT;
+    },function(e){console.warn('No se pudo leer la lista de palabras prohibidas; se usa la lista básica.',e&&e.code);BADW=BADW_DEFAULT;});
+  }catch(e){BADW=BADW_DEFAULT;}
+}
+listenModeration();
+
 /* ---------- Normas, denuncias y verificación de correo ---------- */
 var CONTACT='';  /* poné acá el correo de contacto del sitio, por ejemplo 'hola@tudominio.com' */
 var REPORTED={};try{REPORTED=JSON.parse(localStorage.getItem('mesa_rep')||'{}')||{};}catch(e){}
@@ -992,7 +1105,7 @@ function composerHTML(p,extra){
 function updateWc(p){
   var v=$('#'+p+'-msg').value;
   $('#'+p+'-wc').textContent=wc(v)+' / '+S.maxWords;
-  var w=$('#'+p+'-warn');if(w)w.textContent=findBad(v,T&&T.cfg&&T.cfg.badWords).length?'Hay lenguaje no permitido. Si lo enviás, se tapa y se penaliza ('+(T&&T.cfg?T.cfg.badPenalty:S.badPenalty)+' puntos).':'';
+  var w=$('#'+p+'-warn');if(w)w.textContent=findBad(v,T&&T.cfg&&T.cfg.badWords).length?'Hay lenguaje no permitido. Si lo enviás, se tapa y se penaliza ('+(T&&T.cfg?T.cfg.badPenalty:BADPEN)+' puntos).':'';
 }
 function setComposer(p,st){
   var msg=$('#'+p+'-msg'),can=!!st.mine&&(st.phase==='wait'||st.phase==='write');
@@ -1053,13 +1166,14 @@ function doReset(){
   FB.reset(mail).then(function(){authMsg('Si el email tiene cuenta, te enviamos un mensaje para cambiar la contraseña. Revisá también el spam.');}).catch(function(e){authMsg(fbError(e));});
 }
 function normT(s){return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
-function badList(w){return String(w||S.badWords).split(',').map(normT).filter(Boolean);}
-function findBad(text,ws){var t=' '+normT(text)+' ',out=[];badList(ws).forEach(function(w){if(t.indexOf(' '+w+' ')>=0)out.push(w);});return out;}
+function badList(){return String(BADW).split(',').map(function(x){x=x.trim();var star=/\*$/.test(x);x=normT(x);return x?(star?x+'*':x):'';}).filter(Boolean);}
+function findBad(text){var t=' '+normT(text)+' ',out=[];badList().forEach(function(w){var star=w.charAt(w.length-1)==='*',p=star?w.slice(0,-1):w;if(star?t.indexOf(' '+p)>=0:t.indexOf(' '+p+' ')>=0)out.push(w);});return out;}
 var ACCENT={a:'[aáàâä]',e:'[eéèêë]',i:'[iíìîï]',o:'[oóòôö]',u:'[uúùûü]',n:'[nñ]'};
-function maskBad(text,ws){
-  badList(ws).forEach(function(w){
+function maskBad(text){
+  badList().forEach(function(w){
+    var star=w.charAt(w.length-1)==='*';if(star)w=w.slice(0,-1);
     var parts=w.split(' ').map(function(p){return p.split('').map(function(c){return ACCENT[c]||c;}).join('');});
-    var re;try{re=new RegExp('(?<![\\p{L}\\p{N}])'+parts.join('[^\\p{L}\\p{N}]+')+'(?![\\p{L}\\p{N}])','giu');}catch(e){return;}
+    var re;try{re=new RegExp('(?<![\\p{L}\\p{N}])'+parts.join('[^\\p{L}\\p{N}]+')+(star?'[\\p{L}\\p{N}]*':'(?![\\p{L}\\p{N}])'),'giu');}catch(e){return;}
     text=text.replace(re,function(m){return m.replace(/[\p{L}\p{N}]/gu,'*');});
   });
   return text;
@@ -1151,7 +1265,7 @@ function tableTx(mutate){
   });
 }
 function newPlayer(){return {avatar:myAv(),name:ACC.name,level:levelOf(ME.points).n,joinedAt:Date.now(),active:true,turns:0,strikes:0,seen:Date.now()};}
-function cfgFromS(){return {startSec:S.startSec,endSec:S.endSec,maxWords:S.maxWords,turns:S.turns,expel:S.expel,againstSubtracts:!!S.againstSubtracts,badPenalty:S.badPenalty,badStrikes:S.badStrikes,badWords:String(S.badWords).slice(0,1500)};}
+function cfgFromS(){return {startSec:S.startSec,endSec:S.endSec,maxWords:S.maxWords,turns:S.turns,expel:S.expel,againstSubtracts:!!S.againstSubtracts,badPenalty:BADPEN,badStrikes:BADSTR};}
 
 /* lista de mesas abiertas */
 function listenTables(){
@@ -1310,7 +1424,7 @@ function onTableSnap(snap){
 }
 function renderTableView(){
   if(!T)return;
-  drawTable();renderRoster();renderLog();renderWait();updateLive();
+  drawTable();renderRoster();renderLog();renderWait();updateLive();renderStance();
   if(T.status==='finished')renderResult();else $('#mesa-result').innerHTML='';
 }
 function renderMesaHead(){
@@ -1467,7 +1581,7 @@ function sendMsg(p){
     var t=s.data();
     if(!(t.status==='live'&&t.cur===ACC.uid&&(t.phase==='wait'||t.phase==='write')))throw {code:'not-your-turn'};
     var pl=t.players[ACC.uid];pl.turns=(pl.turns||0)+1;
-    tx.set(opRef,{uid:ACC.uid,name:ACC.name,text:text,words:wc(text),audio:audio,flag:bad,fav:0,against:0,turnNo:t.turnNo,at:Date.now(),createdAt:serverTimestamp()});
+    tx.set(opRef,{uid:ACC.uid,name:ACC.name,text:text,words:wc(text),audio:audio,flag:bad,stance:String(pl.stance||''),fav:0,against:0,turnNo:t.turnNo,at:Date.now(),createdAt:serverTimestamp()});
     if(bad){
       pl.strikes=(pl.strikes||0)+1;
       pushEvent(t,'Lenguaje no permitido de '+pl.name+': '+t.cfg.badPenalty+' puntos menos (aviso '+pl.strikes+' de '+t.cfg.badStrikes+').','golpe');
@@ -1540,7 +1654,7 @@ function renderResult(){
     '<div class="tw"><table><thead><tr><th>Disertante</th><th>Turnos</th><th>A favor</th><th>En contra</th><th>Neto</th><th>Estado</th></tr></thead><tbody>'+
     rows.map(function(r){return '<tr class="'+(ACC&&r.u===ACC.uid?'me':'')+'"><td>'+esc(r.p.name)+'</td><td>'+(r.p.turns||0)+'</td><td>+'+r.f+'</td><td>−'+r.a+'</td><td>'+(r.net>0?'+':'')+r.net+'</td><td>'+(r.p.active?'Hasta el final':esc(r.p.out||'Fuera'))+'</td></tr>';}).join('')+
     '</tbody></table></div><p>'+pts+(meP?' Ahora estás en el nivel '+lv.n+' ('+lv.name+') con '+ME.points+' puntos.':'')+'</p>'+
-    '<div class="result-actions"><button class="btn" data-act="table-leave">Volver a las mesas</button><button class="btn ghost" data-act="go" data-v="noticias">Ver más noticias</button></div></div>';
+    '<div class="result-actions"><button class="btn" data-act="table-leave">Volver a las mesas</button><button class="btn ghost" data-act="go" data-v="noticias">Ver más noticias</button></div></div>'+fichaHTML();
 }
 
 /* ---------- Reglas ---------- */
@@ -1552,11 +1666,7 @@ var FIELDS=[
   {k:'endSec',l:'Tiempo para terminar la opinión',min:10,max:180,u:'segundos'},
   {k:'turns',l:'Turnos por disertante',min:1,max:5,u:'turnos'},
   {k:'expel',l:'Para expulsar a alguien hace falta',type:'select',opts:[['majority','La mayoría de la mesa'],['twothirds','Dos tercios de la mesa'],['one','Un solo voto']]},
-  {k:'againstSubtracts',l:'Los votos en contra restan puntos',type:'check'}]],
- ['Convivencia',[
-  {k:'badPenalty',l:'Puntos que resta cada mala palabra',min:0,max:50,u:'puntos'},
-  {k:'badStrikes',l:'Avisos antes de la expulsión de la mesa',min:1,max:5,u:'avisos'},
-  {k:'badWords',l:'Palabras no permitidas',type:'area'}]]
+  {k:'againstSubtracts',l:'Los votos en contra restan puntos',type:'check'}]]
 ];
 var FM={};FIELDS.forEach(function(g){g[1].forEach(function(f){FM[f.k]=f;});});
 function renderRules(){
@@ -1600,6 +1710,9 @@ document.addEventListener('click',function(ev){
   else if(act==='table-wa')inviteWa(sid);
   else if(act==='table-copy')inviteCopy(sid);
   else if(act==='legal')openLegal();
+  else if(act==='stance')setStance(el.getAttribute('data-k'));
+  else if(act==='ficha-copy')fichaCopy();
+  else if(act==='ficha-wa')fichaWa();
   else if(act==='news-del')askDeleteNews(sid);
   else if(act==='news-del-ok')deleteNews(sid);
   else if(act==='img-remove')setImg('');
