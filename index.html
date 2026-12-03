@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>html{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
-<title>Mesa de Debate</title>
-<meta name="description" content="Debatí las noticias con personas reales, como en una mesa de café. Hablan por turnos y el público vota el mejor argumento.">
+<title>Speaker topic</title>
+<meta name="description" content="Las noticias se leen. Las ideas se discuten. Sentate a una mesa con personas reales, hablá por turnos y el público vota el mejor argumento.">
 <meta name="theme-color" content="#C23742">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Mesa de Debate">
+<meta property="og:site_name" content="Speaker topic">
 <meta property="og:locale" content="es_AR">
-<meta property="og:title" content="Mesa de Debate: debatí la noticia como en una mesa de café">
+<meta property="og:title" content="Speaker topic: las noticias se leen, las ideas se discuten">
 <meta property="og:description" content="Sentate a una mesa con personas reales, hablá por turnos y el público vota el mejor argumento.">
 <meta property="og:url" content="https://martincavaletto.github.io/speakertopic/">
 <meta property="og:image" content="https://martincavaletto.github.io/speakertopic/og.png">
@@ -304,6 +304,14 @@ textarea:disabled{background:var(--surface-2);color:var(--muted)}
 .ficha-words{font-weight:600}
 @media (max-width:700px){.ficha-cols{grid-template-columns:1fr}}
 
+.roster .gifts{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.roster .gchip{display:inline-flex;align-items:center;gap:2px;font-size:15px;line-height:1;background:rgba(255,255,255,.16);border-radius:999px;padding:3px 6px}
+.roster .gchip i{font-style:normal;font-size:11px;font-weight:700;color:var(--muted)}
+.roster .gbtns{display:inline-flex;gap:2px}
+.roster .gbtn{border:1px solid var(--line);background:transparent;border-radius:8px;font-size:16px;line-height:1;padding:4px 6px;cursor:pointer;min-width:30px;min-height:30px}
+.roster .gbtn:hover,.roster .gbtn:focus-visible{background:rgba(194,55,66,.12);border-color:var(--mine)}
+.log .ev.regalo,.ev.regalo{color:var(--mine);font-weight:600}
+
 /* Reglas */
 .stack{display:flex;flex-direction:column;gap:16px;max-width:760px}
 .stack ul{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
@@ -409,7 +417,7 @@ window.QUOTES=[
   <header class="top">
     <div class="brand">
       <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><polygon points="20,3 35,11.5 35,28.5 20,37 5,28.5 5,11.5" fill="var(--felt)" stroke="var(--rim)" stroke-width="3" stroke-linejoin="round"/></svg>
-      <div><h1>Mesa</h1><small>Debatí la noticia como en una mesa de café</small></div>
+      <div><h1>Speaker topic</h1><small>Las noticias se leen. Las ideas se discuten.</small></div>
     </div>
     <div class="me" id="me" aria-live="polite"></div>
   </header>
@@ -1218,7 +1226,7 @@ var selNews='e1';
 var TL=[],T=null,TID=null,OPS=[],BAL={},LASTGAIN=null;
 var unsubs={list:null,table:null,ops:null,bal:null},beatT=null;
 var phaseKey='',phaseLocalAt=0,graceMs=2500,tryAt=0,writeReq=-1,lobbyN=0;
-var TFIELDS=['players','round','queue','cur','phase','turnNo','status','expel','events','finishNote','hostUid','hostName'];
+var TFIELDS=['players','round','queue','cur','phase','turnNo','status','expel','events','finishNote','hostUid','hostName','gifts','gave'];
 var JOINERR={full:'La mesa se llenó.',started:'Esa mesa ya empezó. Podés mirarla.',gone:'Esa mesa ya no existe.',few:'Hacen falta al menos 2 personas para empezar.'};
 
 function pickT(t){var o={};TFIELDS.forEach(function(k){if(t[k]!==undefined)o[k]=t[k];});return o;}
@@ -1505,6 +1513,7 @@ function renderRoster(){
     var ev=((T.expel&&T.expel[u])||[]).filter(function(x){return T.players[x]&&T.players[x].active;});
     return '<li class="'+(p.active?'':'out')+'">'+avHTML(p.avatar,u,30)+'<div class="who"><b>'+esc(p.name)+(isMe?'<i class="you">vos</i>':'')+(u===T.hostUid&&T.status==='waiting'?'<i class="you">anfitrión</i>':'')+'</b><span>Nivel '+(p.level||1)+' · '+(p.turns||0)+((p.turns||0)===1?' turno':' turnos')+'</span></div>'+
       '<span class="votes" title="Votos a favor y en contra"><span class="f">+'+t.f+'</span> <span class="a">−'+t.a+'</span></span>'+
+      giftHTML(u,can)+
       (can?'<button class="mini" data-act="expel" data-k="'+esc(u)+'" aria-pressed="'+(ev.indexOf(ACC.uid)>=0)+'" title="Pedir que se lo expulse de la mesa">Expulsar '+ev.length+'/'+requiredExpel(T,u)+'</button>':(!p.active?'<span class="chip">Fuera</span>':''))+'</li>';
   }).join('')+'</ul>';
   if(fk){var b=el.querySelector('[data-act="expel"][data-k="'+fk+'"]');if(b)b.focus();}
@@ -1622,6 +1631,30 @@ function toggleExpel(uid){
   }).catch(function(e){console.error(e);});
 }
 
+/* invitaciones: un café, una cerveza o una pizza para agradecer un buen argumento */
+var GIFTS=[['cafe','☕','un café','café'],['cerveza','🍺','una cerveza','cerveza'],['pizza','🍕','una pizza','pizza']],GIFT_MAX=3,GIFT_PTS=3;
+function giftsLeft(){return T&&ACC?Math.max(0,GIFT_MAX-((T.gave&&T.gave[ACC.uid])||0)):0;}
+function giftsGot(t,u){var g=(t.gifts&&t.gifts[u])||{},n=0;GIFTS.forEach(function(x){n+=Number(g[x[0]])||0;});return n;}
+function giftHTML(u,can){
+  var g=(T.gifts&&T.gifts[u])||{},h='';
+  GIFTS.forEach(function(x){if(g[x[0]])h+='<span class="gchip" title="Recibió '+esc(x[2])+(g[x[0]]>1?' ('+g[x[0]]+' veces)':'')+'">'+x[1]+(g[x[0]]>1?'<i>'+g[x[0]]+'</i>':'')+'</span>';});
+  if(can&&giftsLeft()>0){h+='<span class="gbtns" role="group" aria-label="Invitar a '+esc(T.players[u].name)+'">'+GIFTS.map(function(x){return '<button class="gbtn" data-act="gift" data-k="'+esc(u)+'" data-g="'+x[0]+'" title="Invitarle '+esc(x[2])+' por su argumento" aria-label="Invitarle '+esc(x[2])+'">'+x[1]+'</button>';}).join('')+'</span>';}
+  return h?'<span class="gifts">'+h+'</span>':'';
+}
+function giveGift(uid,kind){
+  if(!T||T.status!=='live'||!isActive()||uid===ACC.uid)return;
+  var G=GIFTS.filter(function(x){return x[0]===kind;})[0];if(!G)return;
+  tableTx(function(t){
+    var p=t.players[uid],me=t.players[ACC.uid];
+    if(t.status!=='live'||!p||!p.active||!me||!me.active)return false;
+    t.gave=t.gave||{};if((t.gave[ACC.uid]||0)>=GIFT_MAX)return false;
+    t.gave[ACC.uid]=(t.gave[ACC.uid]||0)+1;
+    t.gifts=t.gifts||{};t.gifts[uid]=t.gifts[uid]||{};t.gifts[uid][kind]=(Number(t.gifts[uid][kind])||0)+1;
+    pushEvent(t,me.name+' le invitó '+G[2]+' a '+p.name+' '+G[1],'regalo');
+    return true;
+  }).then(function(ok){if(ok)toast('Le invitaste '+G[2]+' a '+(T&&T.players[uid]?T.players[uid].name:'ese participante')+' '+G[1]);}).catch(function(e){console.error(e);toast('No se pudo enviar la invitación.');});
+}
+
 /* fin del debate: puntos y resultados */
 function afterFinish(){
   if(!isPlayer())return;
@@ -1631,8 +1664,8 @@ function afterFinish(){
     tableTx(function(t){var p=t.players[ACC.uid];if(!p||p.paid)return false;p.paid=true;return true;}).then(function(changed){
       if(!changed)return;
       var p=Tn.players[ACC.uid],tt=tallyOf(ACC.uid,ops),before=levelOf(ME.points);
-      var gain=p.turns>0?Math.max(0,5*p.turns+tt.f-(Tn.cfg.againstSubtracts?tt.a:0)):0;
-      LASTGAIN={gain:gain,f:tt.f,a:tt.a,turns:p.turns};
+      var gift=giftsGot(Tn,ACC.uid)*GIFT_PTS,gain=(p.turns>0?Math.max(0,5*p.turns+tt.f-(Tn.cfg.againstSubtracts?tt.a:0)):0)+gift;
+      LASTGAIN={gain:gain,f:tt.f,a:tt.a,turns:p.turns,gift:gift};
       ME.points+=gain;FB.addPoints(gain);renderMe();
       if(T===Tn||(T&&T.status==='finished'))renderResult();
       var after=levelOf(ME.points);
@@ -1648,6 +1681,7 @@ function renderResult(){
   else if(LASTGAIN)pts=LASTGAIN.turns>0?'Sumaste <b>'+LASTGAIN.gain+' puntos</b>: 5 por cada turno ('+LASTGAIN.turns+') más '+LASTGAIN.f+' votos a favor'+(T.cfg.againstSubtracts?', menos '+LASTGAIN.a+' en contra':'. Tus '+LASTGAIN.a+' votos en contra no restan puntos')+'.':'No llegaste a opinar, así que esta mesa no suma puntos.';
   else if(meP.paid)pts='Los puntos de esta mesa ya se sumaron a tu cuenta.';
   else pts='Calculando tus puntos…';
+  if(meP&&LASTGAIN&&LASTGAIN.gift)pts+=' Te invitaron a '+(LASTGAIN.gift/GIFT_PTS)+(LASTGAIN.gift/GIFT_PTS===1?' cosa':' cosas')+' en la mesa: '+LASTGAIN.gift+' puntos extra.';
   var lv=levelOf(ME.points);
   $('#mesa-result').innerHTML='<div class="panel result"><h3>'+(top?'Mejor argumento: '+esc(top.p.name)+' ('+(top.net>0?'+':'')+top.net+')':'Nadie alcanzó a opinar')+'</h3>'+
     '<p class="hint">'+esc(T.finishNote||'')+'</p>'+
@@ -1728,6 +1762,7 @@ document.addEventListener('click',function(ev){
   else if(act==='report-send')sendReport(el.getAttribute('data-kind'),sid);
   else if(act==='vote')voteOp(sid,el.getAttribute('data-dir'));
   else if(act==='expel')toggleExpel(el.getAttribute('data-k'));
+  else if(act==='gift')giveGift(el.getAttribute('data-k'),el.getAttribute('data-g'));
   else if(act==='send')sendMsg(el.getAttribute('data-p'));
   else if(act==='auth-open')openAuth(null);
   else if(act==='auth-close')closeAuth();
