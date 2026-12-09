@@ -312,6 +312,31 @@ textarea:disabled{background:var(--surface-2);color:var(--muted)}
 .roster .gbtn:hover,.roster .gbtn:focus-visible{background:rgba(194,55,66,.12);border-color:var(--mine)}
 .log .ev.regalo,.ev.regalo{color:var(--mine);font-weight:600}
 
+/* mesa ovalada, fieltro rojo */
+#table-view .stage .rail{filter:drop-shadow(0 18px 20px rgba(0,0,0,.6))}
+#table-view .stage .hl{fill:none;stroke:rgba(255,255,255,.12);stroke-width:1.2}
+#table-view .stage .stitch{fill:none;stroke:#E9B9A8;stroke-width:1.4;stroke-dasharray:6 5;opacity:.55}
+#table-view .stage .logo-wm{fill:rgba(0,0,0,.14);stroke:rgba(255,235,225,.35);stroke-width:3}
+#table-view .stage .logo-wm2{fill:none;stroke:rgba(255,235,225,.16);stroke-width:1.5}
+#table-view .stage .on-felt{fill:#FFF3EE}
+#table-view .stage #ctr-time{fill:#FFE3A8}
+#table-view .stage .seat .body{stroke:#F2E9E4;stroke-width:3}
+#table-view .stage .seat.me .body{stroke:#7DB4F0;stroke-width:4}
+#table-view .stage .seat.speaking .body{stroke:#FFE3A8;stroke-width:5;filter:drop-shadow(0 0 10px rgba(255,227,168,.8))}
+#table-view .stage .seat.empty .body{fill:rgba(255,255,255,.04);stroke:rgba(255,255,255,.28);stroke-dasharray:5 5}
+#table-view .stage .seat .plate{fill:#14100F;stroke:rgba(255,255,255,.14);stroke-width:1}
+#table-view .stage .seat .nm{font:700 13px var(--font-body);fill:#FFF;stroke:none;paint-order:normal}
+#table-view .stage .seat .nm.free{fill:#B8A9A1;font-weight:600}
+#table-view .stage .seat .st{font:500 10.5px var(--font-body);fill:#B8A9A1;text-anchor:middle}
+#table-view .stage .seat .ban.idle{fill:#4A4143}
+#table-view .stage .seat .ban.talk{fill:#C23742}
+#table-view .stage .seat .ban.me{fill:#3B6EA5}
+#table-view .stage .seat .ban.out{fill:#6B6361}
+#table-view .stage .seat .bt{font:700 9px var(--font-body);letter-spacing:.06em;fill:#fff;text-anchor:middle}
+#table-view .stage .seat.out{opacity:.6}
+#table-view .stage .seat.empty{opacity:.8}
+#table-view .stage .pulse{stroke:#FFE3A8}
+
 /* Reglas */
 .stack{display:flex;flex-direction:column;gap:16px;max-width:760px}
 .stack ul{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
@@ -438,7 +463,7 @@ window.QUOTES=[
       </div>
       <form id="post-form" class="panel" novalidate>
         <h3>Publicar una noticia</h3>
-        <label for="pf-url">Link a la nota completa<input type="url" id="pf-url" placeholder="Pegá el link y completamos el resto"></label>
+        <label for="pf-url">Link a la nota completa<input type="url" id="pf-url" placeholder="Pegá el link de la nota de un portal de noticias"></label>
         <p class="hint" id="pf-auto" role="status"></p>
         <div class="pf-img" id="pf-img" hidden></div>
         <label for="pf-title">Titular<input type="text" id="pf-title" maxlength="160" placeholder="Se completa solo, o escribilo vos"></label>
@@ -465,7 +490,7 @@ window.QUOTES=[
     <div id="table-view" hidden>
       <div class="mesa-grid">
         <div class="stage">
-          <div class="table-wrap"><svg id="tbl" viewBox="10 50 620 540" role="img" aria-label="Mesa de debate con sus asientos"></svg></div>
+          <div class="table-wrap"><svg id="tbl" viewBox="0 45 640 430" role="img" aria-label="Mesa de debate con sus asientos"></svg></div>
           <div class="roster" id="roster"></div>
         </div>
         <div>
@@ -622,6 +647,7 @@ function cleanTxt(x,max){x=String(x||'').replace(/\s+/g,' ').trim();return x.len
 function autofill(){
   var u=$('#pf-url').value.trim();
   if(!/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(u))return;
+  if(!portalOK(u)){autoMsg(PORTAL_MSG);return;}
   if(u===lastAuto)return;lastAuto=u;
   var seq=++autoSeq,ti=$('#pf-title'),le=$('#pf-lede'),ctl=new AbortController(),to=setTimeout(function(){ctl.abort();},9000);
   autoMsg('Buscando el titular y el copete…');setImg('');
@@ -965,6 +991,19 @@ function listenModeration(){
   }catch(e){BADW=BADW_DEFAULT;}
 }
 listenModeration();
+/* ---------- Portales de noticias aceptados: los define la administración ---------- */
+var PORTALS_DEFAULT=['clarin.com','lanacion.com.ar','infobae.com','pagina12.com.ar','perfil.com','ambito.com','cronista.com','tn.com.ar','eldestapeweb.com','lapoliticaonline.com','minutouno.com','telam.com.ar','noticiasargentinas.com','c5n.com','a24.com','eldia.com','lavoz.com.ar','losandes.com.ar','lagaceta.com.ar','eltribuno.com','rosario3.com','lacapital.com.ar','lanueva.com','diarioregistrado.com','iprofesional.com','baenegocios.com','letrap.com.ar','mdzol.com','eldiarioar.com','chequeado.com','tiempoar.com.ar','0223.com.ar','ole.com.ar','tycsports.com','espn.com.ar','espn.com','bbc.com','bbc.co.uk','cnn.com','nytimes.com','washingtonpost.com','theguardian.com','reuters.com','apnews.com','bloomberg.com','ft.com','wsj.com','economist.com','politico.com','elpais.com','elmundo.es','lavanguardia.com','abc.es','elconfidencial.com','eldiario.es','rtve.es','dw.com','france24.com','aljazeera.com','lemonde.fr','eltiempo.com','elespectador.com','semana.com','emol.com','latercera.com','biobiochile.cl','elcomercio.pe','larepublica.pe','eluniverso.com','eluniversal.com.mx','milenio.com','jornada.com.mx','proceso.com.mx','elobservador.com.uy','montevideo.com.uy','abc.com.py','ultimahora.com','lanacion.com.py','eldeber.com.bo','prensa.com'];
+var PORTAL_EXTRA=[],PORTAL_BLOCK=[];
+function listOf(v){return String(v||'').split(',').map(function(x){return x.trim().toLowerCase().replace(/^https?:\/\//,'').replace(/^www\./,'').replace(/\/.*$/,'');}).filter(Boolean);}
+function portalOK(url){
+  var h;try{h=new URL(url).hostname.toLowerCase().replace(/^www\./,'');}catch(e){return false;}
+  function hit(d){return h===d||h.slice(-(d.length+1))==='.'+d;}
+  if(PORTAL_BLOCK.some(hit))return false;
+  return PORTALS_DEFAULT.some(hit)||PORTAL_EXTRA.some(hit);
+}
+var PORTAL_MSG='Ese sitio no figura entre los portales de noticias aceptados. Solo se pueden compartir notas de medios periodísticos.';
+try{onSnapshot(doc(db,'config','portals'),function(s){var d=s.exists()?s.data():{};PORTAL_EXTRA=listOf(d.extra);PORTAL_BLOCK=listOf(d.blocked);},function(e){console.warn('No se pudo leer la lista de portales; se usa la básica.',e&&e.code);});}catch(e){}
+
 
 /* ---------- Normas, denuncias y verificación de correo ---------- */
 var CONTACT='';  /* poné acá el correo de contacto del sitio, por ejemplo 'hola@tudominio.com' */
@@ -1091,6 +1130,7 @@ $('#post-form').addEventListener('submit',function(ev){
   if(lede.length<20)return pfMsg('Agregá el copete de la nota.');
   var ok=false;try{ok=/^https?:$/.test(new URL(url).protocol)&&url.length<=500;}catch(e){}
   if(!ok)return pfMsg('El link tiene que empezar con http:// o https://');
+  if(!portalOK(url))return pfMsg(PORTAL_MSG);
   if(findBad(title+' '+lede).length)return pfMsg('El titular o el copete tienen lenguaje no permitido.');
   var btn=form.querySelector('button[type=submit]');btn.disabled=true;pfMsg('Publicando…',true);
   FB.addNews({topic:topic,title:title,lede:lede,url:url,image:autoImage}).then(function(){form.reset();setImg('');autoMsg('');lastAuto='';pfMsg('Publicada. Ya la ven todos y podés abrir una mesa con ella.',true);})
@@ -1473,35 +1513,41 @@ function renderWait(){
 
 /* dibujo de la mesa */
 function drawTable(){
-  var svg=$('#tbl'),n=clamp(T.maxSeats,2,8),m=n<3?6:n,ids=allIds(T),cx=320,cy=320,R0=196,A=R0*Math.cos(Math.PI/m),SD=A+60,SR=36;
-  function ring(f){var p=[];for(var k=0;k<m;k++){var a=k*2*Math.PI/m+Math.PI/m;p.push((cx+R0*f*Math.cos(a)).toFixed(1)+','+(cy+R0*f*Math.sin(a)).toFixed(1));}return p.join(' ');}
+  var svg=$('#tbl'),n=clamp(T.maxSeats,2,8),m=n<3?6:n,ids=allIds(T),cx=320,cy=245,SR=30,RX=270,RY=150,step=2*Math.PI/m;
+  function sp(hw,hh){var x0=cx-hw,x1=cx+hw,r=hh;return 'M '+(x0+r)+' '+(cy-hh)+' H '+(x1-r)+' A '+r+' '+r+' 0 0 1 '+(x1-r)+' '+(cy+hh)+' H '+(x0+r)+' A '+r+' '+r+' 0 0 1 '+(x0+r)+' '+(cy-hh)+' Z';}
+  function hex(r){var p=[];for(var k=0;k<6;k++){var a=Math.PI/6+k*Math.PI/3-Math.PI/2+Math.PI/6;p.push((cx+r*Math.cos(a)).toFixed(1)+','+(cy-8+r*Math.sin(a)).toFixed(1));}return p.join(' ');}
+  var mi=ACC?ids.indexOf(ACC.uid):-1,off=mi>=0?(n<3?mi*3:mi):0;
   var h='<defs>'+
-    '<radialGradient id="felt" cx="50%" cy="44%" r="64%"><stop offset="0" stop-color="#5E1C29"/><stop offset=".62" stop-color="#3B1119"/><stop offset="1" stop-color="#220A10"/></radialGradient>'+
-    '<linearGradient id="leather" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#52342B"/><stop offset=".5" stop-color="#2E1B16"/><stop offset="1" stop-color="#1B0F0C"/></linearGradient>'+
-    '<pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="rgba(255,255,255,.05)"/><circle cx="3" cy="3" r=".6" fill="rgba(0,0,0,.12)"/></pattern></defs>';
-  h+='<polygon class="rail" points="'+ring(1)+'" fill="url(#felt)" stroke="url(#leather)" stroke-width="30" stroke-linejoin="round"/>';
-  h+='<polygon points="'+ring(.93)+'" fill="url(#weave)"/>';
-  h+='<polygon class="hl" points="'+ring(1.08)+'" stroke-linejoin="round"/>';
-  h+='<polygon class="stitch" points="'+ring(1)+'" stroke-linejoin="round"/>';
-  h+='<polygon class="brass" points="'+ring(.89)+'" stroke-linejoin="round"/>';
-  if(n>=5){
-    [0,1,2].forEach(function(i){var o=86+i*22,hh=56+i*22;
-      h+='<path class="wave" d="M '+(cx-o)+' '+(cy-hh)+' Q '+(cx-o-hh*0.55)+' '+cy+' '+(cx-o)+' '+(cy+hh)+'"/>';
-      h+='<path class="wave" d="M '+(cx+o)+' '+(cy-hh)+' Q '+(cx+o+hh*0.55)+' '+cy+' '+(cx+o)+' '+(cy+hh)+'"/>';});
-  }
-  h+='<circle cx="'+cx+'" cy="'+cy+'" r="68" fill="rgba(0,0,0,.3)" stroke="#C9A45C" stroke-opacity=".4" stroke-width="1.2"/>';
-  h+='<text class="on-felt" id="ctr-name" x="'+cx+'" y="'+(cy-24)+'" font-family="var(--font-display)" font-weight="600" font-size="17"></text>';
-  h+='<text class="on-felt" id="ctr-time" x="'+cx+'" y="'+(cy+16)+'" font-family="var(--font-mono)" font-weight="600" font-size="38"></text>';
-  h+='<text class="on-felt" id="ctr-cap" x="'+cx+'" y="'+(cy+40)+'" font-family="var(--font-body)" font-size="13"></text>';
+    '<radialGradient id="felt" cx="50%" cy="42%" r="70%"><stop offset="0" stop-color="#C23742"/><stop offset=".55" stop-color="#9A2431"/><stop offset="1" stop-color="#5E111B"/></radialGradient>'+
+    '<linearGradient id="leather" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A3836"/><stop offset=".5" stop-color="#241817"/><stop offset="1" stop-color="#130C0C"/></linearGradient>'+
+    '<pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="rgba(255,255,255,.06)"/><circle cx="3" cy="3" r=".6" fill="rgba(0,0,0,.14)"/></pattern></defs>';
+  h+='<path class="rail" d="'+sp(262,138)+'" fill="url(#leather)"/>';
+  h+='<path class="hl" d="'+sp(262,138)+'"/>';
+  h+='<path class="felt" d="'+sp(244,120)+'" fill="url(#felt)"/>';
+  h+='<path d="'+sp(244,120)+'" fill="url(#weave)"/>';
+  h+='<path class="stitch" d="'+sp(232,108)+'"/>';
+  h+='<polygon class="logo-wm" points="'+hex(78)+'" stroke-linejoin="round"/>';
+  h+='<polygon class="logo-wm2" points="'+hex(58)+'" stroke-linejoin="round"/>';
+  h+='<text class="on-felt" id="ctr-name" x="'+cx+'" y="'+(cy-30)+'" font-family="var(--font-display)" font-weight="600" font-size="16"></text>';
+  h+='<text class="on-felt" id="ctr-time" x="'+cx+'" y="'+(cy+10)+'" font-family="var(--font-mono)" font-weight="600" font-size="36"></text>';
+  h+='<text class="on-felt" id="ctr-cap" x="'+cx+'" y="'+(cy+34)+'" font-family="var(--font-body)" font-size="13"></text>';
   for(var i=0;i<n;i++){
-    var ang=(n<3?i*3:i)*2*Math.PI/m,x=cx+SD*Math.cos(ang),y=cy+SD*Math.sin(ang),u=ids[i],p=u?T.players[u]:null;
+    var idx=n<3?i*3:i,ang=Math.PI/2+(idx-off)*step,x=cx+RX*Math.cos(ang),y=cy+RY*Math.sin(ang),u=ids[i],p=u?T.players[u]:null,X=x.toFixed(1),Y=y.toFixed(1);
     var speaking=!!p&&T.status==='live'&&T.cur===u&&(T.phase==='wait'||T.phase==='write');
-    var cls='seat'+(speaking?' speaking':'')+(p&&!p.active?' out':'')+(ACC&&u===ACC.uid?' me':'')+(!p?' empty':'');
+    var isMe=!!ACC&&u===ACC.uid,cls='seat'+(speaking?' speaking':'')+(p&&!p.active?' out':'')+(isMe?' me':'')+(!p?' empty':'');
     var av=p?avParse(p.avatar,u):null,name=p?p.name:'Libre',ini=av?av.icon:'';
-    var ly=Math.sin(ang)<-0.55?y-SR-10:y+SR+20;
-    h+='<g class="'+cls+'"><title>'+esc(name)+'</title>'+(speaking?'<circle class="pulse" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+SR+'"/>':'')+
-       '<circle class="body" '+(av?'style="fill:'+av.color+'" ':'')+'cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+SR+'"/><text class="ini'+(av?' emo':'')+'" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'">'+esc(ini)+'</text>'+
-       '<text class="nm" x="'+x.toFixed(1)+'" y="'+ly.toFixed(1)+'">'+esc(name)+'</text></g>';
+    var nm=name.length>12?name.slice(0,11)+'…':name;
+    h+='<g class="'+cls+'"><title>'+esc(name)+'</title>'+(speaking?'<circle class="pulse" cx="'+X+'" cy="'+Y+'" r="'+SR+'"/>':'')+
+       '<circle class="body" '+(av?'style="fill:'+av.color+'" ':'')+'cx="'+X+'" cy="'+Y+'" r="'+SR+'"/><text class="ini'+(av?' emo':'')+'" x="'+X+'" y="'+Y+'">'+esc(ini)+'</text>';
+    if(p){
+      var bt=!p.active?'FUERA':speaking?'HABLA':isMe?'VOS':T.status==='live'?'ESCUCHA':'EN LA MESA',bc=!p.active?'out':speaking?'talk':isMe?'me':'idle';
+      h+='<rect class="plate" x="'+(x-46).toFixed(1)+'" y="'+(y+SR-6).toFixed(1)+'" width="92" height="36" rx="6"/>'+
+         '<text class="nm" x="'+X+'" y="'+(y+SR+8).toFixed(1)+'">'+esc(nm)+'</text>'+
+         '<text class="st" x="'+X+'" y="'+(y+SR+23).toFixed(1)+'">Nivel '+(p.level||1)+' · '+(p.turns||0)+(((p.turns||0)===1)?' turno':' turnos')+'</text>'+
+         '<path class="ban '+bc+'" d="M '+(x-46).toFixed(1)+' '+(y+SR+30).toFixed(1)+' h 92 v 8 a 6 6 0 0 1 -6 6 h -80 a 6 6 0 0 1 -6 -6 Z"/>'+
+         '<text class="bt" x="'+X+'" y="'+(y+SR+39).toFixed(1)+'">'+bt+'</text>';
+    }else h+='<text class="nm free" x="'+X+'" y="'+(y+SR+16).toFixed(1)+'">Libre</text>';
+    h+='</g>';
   }
   svg.innerHTML=h;
 }
