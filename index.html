@@ -490,7 +490,7 @@ window.QUOTES=[
     <div id="table-view" hidden>
       <div class="mesa-grid">
         <div class="stage">
-          <div class="table-wrap"><svg id="tbl" viewBox="0 45 640 430" role="img" aria-label="Mesa de debate con sus asientos"></svg></div>
+          <div class="table-wrap"><svg id="tbl" viewBox="0 60 640 570" role="img" aria-label="Mesa de debate con sus asientos"></svg></div>
           <div class="roster" id="roster"></div>
         </div>
         <div>
@@ -1513,26 +1513,25 @@ function renderWait(){
 
 /* dibujo de la mesa */
 function drawTable(){
-  var svg=$('#tbl'),n=clamp(T.maxSeats,2,8),m=n<3?6:n,ids=allIds(T),cx=320,cy=245,SR=30,RX=270,RY=150,step=2*Math.PI/m;
-  function sp(hw,hh){var x0=cx-hw,x1=cx+hw,r=hh;return 'M '+(x0+r)+' '+(cy-hh)+' H '+(x1-r)+' A '+r+' '+r+' 0 0 1 '+(x1-r)+' '+(cy+hh)+' H '+(x0+r)+' A '+r+' '+r+' 0 0 1 '+(x0+r)+' '+(cy-hh)+' Z';}
-  function hex(r){var p=[];for(var k=0;k<6;k++){var a=Math.PI/6+k*Math.PI/3-Math.PI/2+Math.PI/6;p.push((cx+r*Math.cos(a)).toFixed(1)+','+(cy-8+r*Math.sin(a)).toFixed(1));}return p.join(' ');}
-  var mi=ACC?ids.indexOf(ACC.uid):-1,off=mi>=0?(n<3?mi*3:mi):0;
+  var svg=$('#tbl'),n=clamp(T.maxSeats,2,8),m=n<4?4:n,ids=allIds(T),cx=320,cy=320,SR=30,AP=170,R0=AP/Math.cos(Math.PI/m),SD=AP+48,step=2*Math.PI/m;
+  function ring(f){var p=[];for(var k=0;k<m;k++){var a=Math.PI/2+Math.PI/m+k*step;p.push((cx+R0*f*Math.cos(a)).toFixed(1)+','+(cy+R0*f*Math.sin(a)).toFixed(1));}return p.join(' ');}
+  function hex(r){var p=[];for(var k=0;k<6;k++){var a=k*Math.PI/3;p.push((cx+r*Math.cos(a)).toFixed(1)+','+(cy-8+r*Math.sin(a)).toFixed(1));}return p.join(' ');}
+  var mi=ACC?ids.indexOf(ACC.uid):-1,off=mi>=0?(n===2?mi*2:mi):0;
   var h='<defs>'+
     '<radialGradient id="felt" cx="50%" cy="42%" r="70%"><stop offset="0" stop-color="#C23742"/><stop offset=".55" stop-color="#9A2431"/><stop offset="1" stop-color="#5E111B"/></radialGradient>'+
     '<linearGradient id="leather" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A3836"/><stop offset=".5" stop-color="#241817"/><stop offset="1" stop-color="#130C0C"/></linearGradient>'+
     '<pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="rgba(255,255,255,.06)"/><circle cx="3" cy="3" r=".6" fill="rgba(0,0,0,.14)"/></pattern></defs>';
-  h+='<path class="rail" d="'+sp(262,138)+'" fill="url(#leather)"/>';
-  h+='<path class="hl" d="'+sp(262,138)+'"/>';
-  h+='<path class="felt" d="'+sp(244,120)+'" fill="url(#felt)"/>';
-  h+='<path d="'+sp(244,120)+'" fill="url(#weave)"/>';
-  h+='<path class="stitch" d="'+sp(232,108)+'"/>';
+  h+='<polygon class="rail" points="'+ring(1)+'" fill="url(#felt)" stroke="url(#leather)" stroke-width="30" stroke-linejoin="round"/>';
+  h+='<polygon class="hl" points="'+ring(1.1)+'" stroke-linejoin="round"/>';
+  h+='<polygon points="'+ring(.93)+'" fill="url(#weave)" stroke-linejoin="round"/>';
+  h+='<polygon class="stitch" points="'+ring(.88)+'" stroke-linejoin="round"/>';
   h+='<polygon class="logo-wm" points="'+hex(78)+'" stroke-linejoin="round"/>';
   h+='<polygon class="logo-wm2" points="'+hex(58)+'" stroke-linejoin="round"/>';
   h+='<text class="on-felt" id="ctr-name" x="'+cx+'" y="'+(cy-30)+'" font-family="var(--font-display)" font-weight="600" font-size="16"></text>';
   h+='<text class="on-felt" id="ctr-time" x="'+cx+'" y="'+(cy+10)+'" font-family="var(--font-mono)" font-weight="600" font-size="36"></text>';
   h+='<text class="on-felt" id="ctr-cap" x="'+cx+'" y="'+(cy+34)+'" font-family="var(--font-body)" font-size="13"></text>';
   for(var i=0;i<n;i++){
-    var idx=n<3?i*3:i,ang=Math.PI/2+(idx-off)*step,x=cx+RX*Math.cos(ang),y=cy+RY*Math.sin(ang),u=ids[i],p=u?T.players[u]:null,X=x.toFixed(1),Y=y.toFixed(1);
+    var idx=n===2?i*2:i,ang=Math.PI/2+(idx-off)*step,x=cx+SD*Math.cos(ang),y=cy+SD*Math.sin(ang),u=ids[i],p=u?T.players[u]:null,X=x.toFixed(1),Y=y.toFixed(1);
     var speaking=!!p&&T.status==='live'&&T.cur===u&&(T.phase==='wait'||T.phase==='write');
     var isMe=!!ACC&&u===ACC.uid,cls='seat'+(speaking?' speaking':'')+(p&&!p.active?' out':'')+(isMe?' me':'')+(!p?' empty':'');
     var av=p?avParse(p.avatar,u):null,name=p?p.name:'Libre',ini=av?av.icon:'';
