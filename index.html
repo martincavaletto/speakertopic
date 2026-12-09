@@ -990,7 +990,6 @@ function listenModeration(){
     },function(e){console.warn('No se pudo leer la lista de palabras prohibidas; se usa la lista básica.',e&&e.code);BADW=BADW_DEFAULT;});
   }catch(e){BADW=BADW_DEFAULT;}
 }
-listenModeration();
 /* ---------- Portales de noticias aceptados: los define la administración ---------- */
 var PORTALS_DEFAULT=['clarin.com','lanacion.com.ar','infobae.com','pagina12.com.ar','perfil.com','ambito.com','cronista.com','tn.com.ar','eldestapeweb.com','lapoliticaonline.com','minutouno.com','telam.com.ar','noticiasargentinas.com','c5n.com','a24.com','eldia.com','lavoz.com.ar','losandes.com.ar','lagaceta.com.ar','eltribuno.com','rosario3.com','lacapital.com.ar','lanueva.com','diarioregistrado.com','iprofesional.com','baenegocios.com','letrap.com.ar','mdzol.com','eldiarioar.com','chequeado.com','tiempoar.com.ar','0223.com.ar','ole.com.ar','tycsports.com','espn.com.ar','espn.com','bbc.com','bbc.co.uk','cnn.com','nytimes.com','washingtonpost.com','theguardian.com','reuters.com','apnews.com','bloomberg.com','ft.com','wsj.com','economist.com','politico.com','elpais.com','elmundo.es','lavanguardia.com','abc.es','elconfidencial.com','eldiario.es','rtve.es','dw.com','france24.com','aljazeera.com','lemonde.fr','eltiempo.com','elespectador.com','semana.com','emol.com','latercera.com','biobiochile.cl','elcomercio.pe','larepublica.pe','eluniverso.com','eluniversal.com.mx','milenio.com','jornada.com.mx','proceso.com.mx','elobservador.com.uy','montevideo.com.uy','abc.com.py','ultimahora.com','lanacion.com.py','eldeber.com.bo','prensa.com'];
 var PORTAL_EXTRA=[],PORTAL_BLOCK=[];
@@ -1002,7 +1001,7 @@ function portalOK(url){
   return PORTALS_DEFAULT.some(hit)||PORTAL_EXTRA.some(hit);
 }
 var PORTAL_MSG='Ese sitio no figura entre los portales de noticias aceptados. Solo se pueden compartir notas de medios periodísticos.';
-try{onSnapshot(doc(db,'config','portals'),function(s){var d=s.exists()?s.data():{};PORTAL_EXTRA=listOf(d.extra);PORTAL_BLOCK=listOf(d.blocked);},function(e){console.warn('No se pudo leer la lista de portales; se usa la básica.',e&&e.code);});}catch(e){}
+function listenPortals(){try{onSnapshot(doc(db,'config','portals'),function(s){var d=s.exists()?s.data():{};PORTAL_EXTRA=listOf(d.extra);PORTAL_BLOCK=listOf(d.blocked);},function(e){console.warn('No se pudo leer la lista de portales; se usa la básica.',e&&e.code);});}catch(e){}}
 
 
 /* ---------- Normas, denuncias y verificación de correo ---------- */
@@ -1748,6 +1747,24 @@ var FIELDS=[
   {k:'againstSubtracts',l:'Los votos en contra restan puntos',type:'check'}]]
 ];
 var FM={};FIELDS.forEach(function(g){g[1].forEach(function(f){FM[f.k]=f;});});
+/* ---------- Límites mínimos y máximos de "Cómo funciona": los define la administración ---------- */
+var LIM_BASE={},LIM_ABS={seats:[2,8],maxWords:[5,1000],startSec:[1,300],endSec:[5,600],turns:[1,20]};
+['seats','maxWords','startSec','endSec','turns'].forEach(function(k){LIM_BASE[k]=[FM[k].min,FM[k].max];});
+function applyLimits(d){
+  d=d||{};
+  Object.keys(LIM_BASE).forEach(function(k){
+    var a=LIM_ABS[k],lo=Math.round(Number(d[k+'_min'])),hi=Math.round(Number(d[k+'_max']));
+    if(d[k+'_min']==null||!isFinite(lo)||lo<a[0]||lo>a[1])lo=LIM_BASE[k][0];
+    if(d[k+'_max']==null||!isFinite(hi)||hi<a[0]||hi>a[1])hi=LIM_BASE[k][1];
+    if(lo>hi){lo=LIM_BASE[k][0];hi=LIM_BASE[k][1];}
+    FM[k].min=lo;FM[k].max=hi;S[k]=clamp(Number(S[k])||DEFAULTS[k],lo,hi);
+  });
+  try{save();renderRules();}catch(e){}
+}
+function listenLimits(){
+  try{onSnapshot(doc(db,'config','limits'),function(s){applyLimits(s.exists()?s.data():{});},function(e){console.warn('No se pudieron leer los límites; se usan los básicos.',e&&e.code);applyLimits({});});}catch(e){}
+}
+
 function renderRules(){
   $('#rules').innerHTML=FIELDS.map(function(g){
     return '<div class="panel"><h3>'+g[0]+'</h3>'+g[1].map(function(f){
@@ -1755,7 +1772,7 @@ function renderRules(){
       if(f.type==='area')return '<div class="field sel"><label for="'+id+'">'+f.l+'<small>separadas por coma</small></label><textarea id="'+id+'" rows="5" data-k="'+f.k+'">'+esc(S[f.k])+'</textarea></div>';
       if(f.type==='check')return '<div class="field chk"><label for="'+id+'">'+f.l+'</label><input type="checkbox" id="'+id+'" data-k="'+f.k+'"'+(S[f.k]?' checked':'')+'></div>';
       if(f.type==='select')return '<div class="field sel"><label for="'+id+'">'+f.l+'</label><select id="'+id+'" data-k="'+f.k+'">'+f.opts.map(function(o){return '<option value="'+o[0]+'"'+(String(S[f.k])===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div>';
-      return '<div class="field"><label for="'+id+'">'+f.l+'<small>'+f.u+'</small></label><input type="number" id="'+id+'" data-k="'+f.k+'" min="'+f.min+'" max="'+f.max+'" value="'+S[f.k]+'"></div>';
+      return '<div class="field"><label for="'+id+'">'+f.l+'<small>'+f.u+' · entre '+f.min+' y '+f.max+'</small></label><input type="number" id="'+id+'" data-k="'+f.k+'" min="'+f.min+'" max="'+f.max+'" value="'+S[f.k]+'"></div>';
     }).join('')+'</div>';
   }).join('');
   renderRateNote();
@@ -1844,6 +1861,7 @@ var firebaseConfig={
   };
 var fbApp,auth,db,fbOk=false;
 try{fbApp=initializeApp(firebaseConfig);auth=getAuth(fbApp);db=getFirestore(fbApp);fbOk=true;}catch(e){console.error(e);}
+if(fbOk){listenModeration();listenPortals();listenLimits();}
 var pendingName=null;
 var FBERR={
   'auth/email-already-in-use':'Ese email ya tiene una cuenta. Tocá "Ya tengo cuenta" para ingresar.',
