@@ -6,7 +6,8 @@
 <style>html{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Speaker topic</title>
 <meta name="description" content="Las noticias se leen. Las ideas se discuten. Sentate a una mesa con personas reales, hablá por turnos y el público vota el mejor argumento.">
-<meta name="theme-color" content="#C23742">
+<meta name="theme-color" content="#E5283B">
+<script>try{var __t=localStorage.getItem("st_theme");if(__t)document.documentElement.setAttribute("data-theme",__t);}catch(e){}</script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Speaker topic">
 <meta property="og:locale" content="es_AR">
@@ -17,14 +18,16 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpolygon points='22,3 39,12.5 39,31.5 22,41 5,31.5 5,12.5' fill='%23C23742'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,4 90,27 90,73 56,92 28,92 10,73 10,27' fill='%23E5283B' stroke='%23E5283B' stroke-width='6' stroke-linejoin='round'/%3E%3Cpolygon points='30,84 12,98 18,76' fill='%23E5283B' stroke='%23E5283B' stroke-width='6' stroke-linejoin='round'/%3E%3Crect x='29' y='33' width='42' height='7' rx='3.5' fill='%23fff'/%3E%3Crect x='29' y='47' width='30' height='7' rx='3.5' fill='%23fff'/%3E%3Crect x='29' y='61' width='36' height='7' rx='3.5' fill='%23FFC83D'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <style>
 /* Layout: cabecera + pestañas; la mesa hexagonal manda en la vista Mesa, con la consola de turno al costado. */
 :root{
-  --bg:#F1EEEF; --surface:#FFFFFF; --surface-2:#F7F4F5; --ink:#201B1E; --muted:#675F63; --line:#DCD6D9;
+  --bg:#F5F2FA; --surface:#FFFFFF; --surface-2:#EEE9F6; --ink:#17121F; --muted:#5E5470; --line:#E1DAEE;
   --felt:#C23742; --felt-hi:#DE5159; --rim:#8F5A55; --on-felt:#FFFFFF; --seat:#847D81;
-  --accent:#C23742; --accent-ink:#FFFFFF; --mine:#1F5FA8; --for:#157356; --against:#A94A12;
+  --accent:#C41F31; --accent-ink:#FFFFFF; --brand:#E5283B; --brand-ink:#FFFFFF; --mine:#1F5FA8; --for:#157356; --against:#A94A12;
+  --amber:#FFC83D; --amber-ink:#1B1100; --mint:#0E7A5F; --mint-bg:#D6F5EC;
   --note-bg:#FFF2D9; --note-ink:#5E3D00; --focus:#1F5FA8;
   --font-display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
   --font-body:'Figtree','Segoe UI',system-ui,sans-serif;
@@ -32,16 +35,18 @@
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#171216; --surface:#221C21; --surface-2:#2B242A; --ink:#F2EDF0; --muted:#AFA5AB; --line:#3C343B;
+    --bg:#0F0B14; --surface:#1B1524; --surface-2:#251D31; --ink:#F5F1FA; --muted:#B8ADC8; --line:#342A44;
     --felt:#A9303B; --felt-hi:#C84650; --rim:#6D4640; --seat:#9C939A;
-    --accent:#E5636B; --accent-ink:#1A1215; --mine:#7AAEF2; --for:#4CC59B; --against:#F09A5B;
+    --accent:#FF6B78; --accent-ink:#1A0A0D; --mine:#7AAEF2; --for:#4CC59B; --against:#F09A5B;
+    --mint:#3DE0B5; --mint-bg:#0E2F27;
     --note-bg:#3A2D12; --note-ink:#F4D58A; --focus:#7AAEF2; color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#171216; --surface:#221C21; --surface-2:#2B242A; --ink:#F2EDF0; --muted:#AFA5AB; --line:#3C343B;
+  --bg:#0F0B14; --surface:#1B1524; --surface-2:#251D31; --ink:#F5F1FA; --muted:#B8ADC8; --line:#342A44;
   --felt:#A9303B; --felt-hi:#C84650; --rim:#6D4640; --seat:#9C939A;
-  --accent:#E5636B; --accent-ink:#1A1215; --mine:#7AAEF2; --for:#4CC59B; --against:#F09A5B;
+  --accent:#FF6B78; --accent-ink:#1A0A0D; --mine:#7AAEF2; --for:#4CC59B; --against:#F09A5B;
+  --mint:#3DE0B5; --mint-bg:#0E2F27;
   --note-bg:#3A2D12; --note-ink:#F4D58A; --focus:#7AAEF2; color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -78,7 +83,7 @@ nav.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accen
 .head-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 .head-actions label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);font-weight:600;min-width:0}
 .head-actions select{max-width:340px}
-.btn{font-weight:600;font-size:14px;padding:9px 15px;border-radius:7px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:7px;line-height:1.2}
+.btn{font-weight:700;font-size:14px;padding:10px 16px;border-radius:10px;border:1px solid var(--brand);background:var(--brand);color:var(--brand-ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:7px;line-height:1.2}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 .btn.ghost:hover:not(:disabled){border-color:var(--muted)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -355,6 +360,44 @@ textarea:disabled{background:var(--surface-2);color:var(--muted)}
 .spk-w{display:flex;align-items:center;gap:8px}
 .spk-w .spk-name{position:relative;z-index:1}
 .spk-me .rk-p{outline:2px solid #C23742;outline-offset:-2px;border-radius:6px}
+
+/* Identidad nueva */
+body{padding-bottom:56px}
+.theme-btn{margin-left:auto;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.theme-btn:hover{border-color:var(--muted)}
+.lvhex{display:inline-flex;align-items:center;justify-content:center;width:20px;height:22px;margin-right:5px;background:var(--amber);color:var(--amber-ink);font:800 11px var(--font-display);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);vertical-align:-4px}
+nav.tabs .ti{display:none}
+nav.tabs .l-short{display:none}
+nav.tabs a[aria-current="page"]{border-bottom-color:var(--brand)}
+.live{margin:0 0 16px}
+.live-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-family:var(--font-display);font-size:18px}
+.live-dot{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px color-mix(in srgb,var(--mint) 25%,transparent)}
+.live-n{font:500 13px var(--font-body);color:var(--muted)}
+.live-h .link{margin-left:auto;font-size:13px}
+.live-row{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}
+.live-card{flex:0 0 230px;scroll-snap-align:start;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;cursor:pointer;color:var(--ink)}
+.live-card:hover{border-color:var(--muted)}
+.lc-t{font-weight:700;font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lc-seats{display:flex;gap:4px}
+.lc-seats i{width:10px;height:10px;border-radius:50%;border:2px solid var(--line);box-sizing:border-box}
+.lc-seats i.on{background:var(--brand);border-color:var(--brand)}
+.lc-s{font-size:12px;font-weight:700}
+.lc-s.free{color:var(--mint)}
+.lc-s.full{color:var(--accent)}
+@media (max-width:700px){
+  body{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;overflow:visible;justify-content:space-around;gap:0;border-bottom:0;border-top:1px solid var(--line);background:var(--surface);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+  nav.tabs a{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;font-size:11px;border-bottom:0;margin:0}
+  nav.tabs .ti{display:block}
+  nav.tabs .l-full{display:none}
+  nav.tabs .l-short{display:inline}
+  nav.tabs a[aria-current="page"]{color:var(--accent);border-bottom:0}
+  .top{position:relative}
+  .theme-btn{position:absolute;top:16px;right:0;margin:0}
+  .brand{padding-right:46px}
+  #snd{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  #toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+}
 /* Reglas */
 .stack{display:flex;flex-direction:column;gap:16px;max-width:760px}
 .stack ul{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
@@ -459,17 +502,18 @@ window.QUOTES=[
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><polygon points="20,3 35,11.5 35,28.5 20,37 5,28.5 5,11.5" fill="var(--felt)" stroke="var(--rim)" stroke-width="3" stroke-linejoin="round"/></svg>
+      <svg width="46" height="46" viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 90,27 90,73 56,92 28,92 10,73 10,27" fill="#E5283B" stroke="#E5283B" stroke-width="6" stroke-linejoin="round"/><polygon points="30,84 12,98 18,76" fill="#E5283B" stroke="#E5283B" stroke-width="6" stroke-linejoin="round"/><rect x="29" y="33" width="42" height="7" rx="3.5" fill="#fff"/><rect x="29" y="47" width="30" height="7" rx="3.5" fill="#fff"/><rect x="29" y="61" width="36" height="7" rx="3.5" fill="#FFC83D"/></svg>
       <div><h1>Speaker topic</h1><small>Las noticias se leen. Las ideas se discuten.</small></div>
     </div>
     <div class="me" id="me" aria-live="polite"></div>
+    <button class="theme-btn" id="theme-btn" type="button" aria-label="Cambiar entre modo claro y modo oscuro" title="Modo claro / oscuro"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
   </header>
   <nav class="tabs" id="nav" aria-label="Secciones">
-    <a href="#noticias" data-v="noticias">Noticias</a>
-    <a href="#mesa" data-v="mesa">Mesas</a>
-    <a href="#portales" data-v="portales">Portales</a>
-    <a href="#oradores" data-v="oradores">Oradores</a>
-    <a href="#reglas" data-v="reglas">Cómo funciona</a>
+    <a href="#noticias" data-v="noticias"><svg class="ti" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Noticias</span></a>
+    <a href="#mesa" data-v="mesa"><svg class="ti" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5"/></svg><span>Mesas</span></a>
+    <a href="#portales" data-v="portales"><svg class="ti" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Portales</span></a>
+    <a href="#oradores" data-v="oradores"><svg class="ti" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 20h8"/></svg><span>Oradores</span></a>
+    <a href="#reglas" data-v="reglas"><svg class="ti" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span class="l-full">Cómo funciona</span><span class="l-short">Reglas</span></a>
   </nav>
 
   <!-- NOTICIAS -->
@@ -592,7 +636,7 @@ function load(){try{var j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.
 function save(){try{localStorage.setItem(KEY,JSON.stringify({S:S}));}catch(e){}}
 var LEVELS=[{n:1,name:'Parroquiano',min:0},{n:2,name:'Habitué',min:40},{n:3,name:'Tertuliano',min:120},{n:4,name:'Orador',min:260},{n:5,name:'Maestro de mesa',min:500}];
 var LV_BADGE=['','','🌿','🔥','⭐','👑'];
-function lvBadge(n){return LV_BADGE[n]||'';}
+function lvBadge(n){return n>=1?'<span class="lvhex" title="Nivel '+n+'">'+n+'</span>':'';}
 function lvCap(k){var n=levelOf(ME.points).n;if(k==='seats')return n>=3?8:6;if(k==='maxWords')return n>=3?300:(n===2?200:150);return Infinity;}
 function fmax(f){return Math.min(f.max,lvCap(f.k));}
 function levelOf(p){var l=LEVELS[0];LEVELS.forEach(function(x){if(p>=x.min)l=x;});return l;}
@@ -926,6 +970,13 @@ function renderSpeakers(){
   h+='<p class="hint">Tus puntos de esta semana: <b>'+mine+'</b>. El ranking se reinicia cada lunes a las 0:00 (hora de Argentina) y cuenta los puntos que sumás en las mesas.</p></section>';
   el.innerHTML=h;
 }
+
+/* ---------- Modo claro / oscuro ---------- */
+(function(){
+  var b=document.getElementById('theme-btn');if(!b)return;
+  function cur(){var t=document.documentElement.getAttribute('data-theme');return t||((window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');}
+  b.addEventListener('click',function(){var n=cur()==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',n);try{localStorage.setItem('st_theme',n);}catch(e){}});
+})();
 /* ---------- Avatares ---------- */
 var AV_COLORS=['#C23742','#C77B30','#B8942F','#3E8E6B','#2F7F9E','#5B5BD6','#8E4FA8','#6F6A6D'];
 var AV_ICONS=['☕','🦉','🦊','🐢','📚','🎩','🌵','🎸','🧭','🦁','🐙','🌙','🦅','🐺','🐉','🏛️','🔭','👑'];
@@ -1190,7 +1241,7 @@ function renderFeed(){
     '<div class="news-main"><div class="news-text"><h3>'+esc(n.title)+'</h3><p>'+esc(n.lede)+'</p></div>'+(safeImg(n.image)?'<img class="news-thumb" src="'+esc(safeImg(n.image))+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="132" height="88">':'')+'</div>'+
     '<div class="news-meta"><span>'+esc(host(n.url))+'</span><span>Publicó '+esc(n.author)+'</span><span><b id="vis-'+n.id+'">'+n.visits+'</b> visitas desde Mesa</span></div>'+
     '<div class="news-actions"><a class="btn ghost" href="'+esc(safeUrl(n.url))+'" target="_blank" rel="noopener noreferrer" data-act="visit" data-id="'+n.id+'">Leer la nota completa <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 5 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></a>'+
-    '<button class="btn" data-act="debate" data-id="'+n.id+'">Debatir en una mesa</button>'+(n.example?'':(ACC&&n.authorUid===ACC.uid)?'<button class="link rep-link" data-act="news-del" data-id="'+n.id+'">Borrar mi noticia</button>':'<button class="link rep-link" data-act="report" data-kind="news" data-id="'+n.id+'">Denunciar</button>')+'</div></article>';
+    '<button class="btn" data-act="debate" data-id="'+n.id+'">Charlar esta nota</button>'+(n.example?'':(ACC&&n.authorUid===ACC.uid)?'<button class="link rep-link" data-act="news-del" data-id="'+n.id+'">Borrar mi noticia</button>':'<button class="link rep-link" data-act="report" data-kind="news" data-id="'+n.id+'">Denunciar</button>')+'</div></article>';
   }).join(''):'<p class="empty">Todavía no hay noticias en esta temática.</p>';
 }
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -1442,9 +1493,13 @@ function lobbyCard(t){
 function renderOpenStrip(){
   var el=$('#open-strip');if(!el)return;
   if(!ACC||!authReady){el.innerHTML='';return;}
-  var list=TL.filter(tableAlive),withRoom=list.filter(function(t){return t.maxSeats-activeIds(t).length>0&&t.status!=='live';}).length,people=list.reduce(function(a,t){return a+activeIds(t).length;},0);
+  var list=TL.filter(tableAlive).sort(function(a,b){return activeIds(b).length-activeIds(a).length;});
   if(!list.length){el.innerHTML='';return;}
-  el.innerHTML='<div class="open-strip"><span><b>'+list.length+(list.length===1?' mesa abierta':' mesas abiertas')+'</b> · '+people+(people===1?' persona debatiendo':' personas debatiendo')+' · '+(withRoom?withRoom+(withRoom===1?' con lugar para sentarse':' con lugar para sentarse'):'ninguna con lugar ahora')+'</span><button class="btn ghost" data-act="go" data-v="mesa">Ver las mesas</button></div>';
+  var people=list.reduce(function(a,t){return a+activeIds(t).length;},0);
+  el.innerHTML='<section class="live" aria-label="Mesas abiertas ahora"><div class="live-h"><span class="live-dot"></span><b>Debatiendo ahora</b><span class="live-n">'+people+(people===1?' persona':' personas')+' en '+list.length+(list.length===1?' mesa':' mesas')+'</span><button class="link" data-act="go" data-v="mesa">Ver todas</button></div><div class="live-row">'+
+    list.slice(0,6).map(function(t){var n=activeIds(t).length,left=t.maxSeats-n,free=left>0&&t.status!=='live';
+      return '<button class="live-card" data-act="table-open" data-id="'+esc(t.id)+'"><span class="lc-t">'+esc(t.newsTitle)+'</span><span class="lc-seats" aria-hidden="true">'+Array.apply(null,Array(t.maxSeats)).map(function(_,k){return '<i class="'+(k<n?'on':'')+'"></i>';}).join('')+'</span><span class="lc-s '+(free?'free':'full')+'">'+(free?(left===1?'Queda 1 lugar':'Quedan '+left+' lugares'):(t.status==='live'?'En curso · mirala':'Mesa llena'))+'</span></button>';
+    }).join('')+'</div></section>';
 }
 function renderLobby(){
   var el=$('#lobby');renderRank();renderOpenStrip();
@@ -1632,7 +1687,7 @@ function drawTable(){
     var speaking=!!p&&T.status==='live'&&T.cur===u&&(T.phase==='wait'||T.phase==='write');
     var isMe=!!ACC&&u===ACC.uid,cls='seat'+(speaking?' speaking':'')+(p&&!p.active?' out':'')+(isMe?' me':'')+(!p?' empty':'');
     var av=p?avParse(p.avatar,u):null,name=p?p.name:'Libre',ini=av?av.icon:'';
-    var bdg=p?lvBadge(p.level):'',nm=(bdg?bdg+' ':'')+(name.length>(bdg?10:12)?name.slice(0,bdg?9:11)+'…':name);
+    var nm=name.length>12?name.slice(0,11)+'…':name;
     h+='<g class="'+cls+'"><title>'+esc(name)+'</title>'+(speaking?'<circle class="pulse" cx="'+X+'" cy="'+Y+'" r="'+SR+'"/>':'')+
        '<circle class="body" '+(av?'style="fill:'+av.color+'" ':'')+'cx="'+X+'" cy="'+Y+'" r="'+SR+'"/><text class="ini'+(av?' emo':'')+'" x="'+X+'" y="'+Y+'">'+esc(ini)+'</text>';
     if(p){
@@ -1873,7 +1928,7 @@ function renderRules(){
       return '<div class="field"><label for="'+id+'">'+f.l+'<small>'+f.u+' · entre '+f.min+' y '+fmax(f)+(fmax(f)<f.max?' (más con el nivel 3)':'')+'</small></label><input type="number" id="'+id+'" data-k="'+f.k+'" min="'+f.min+'" max="'+fmax(f)+'" value="'+Math.min(S[f.k],fmax(f))+'"></div>';
     }).join('')+'</div>';
   }).join('');
-  var cur=levelOf(ME.points).n,PK=[[2,'Insignia 🌿, una noticia más por día y dos íconos de avatar nuevos (águila y lobo).'],[3,'Insignia 🔥, mesas de hasta 8 asientos, opiniones de hasta 300 palabras y dos íconos nuevos (dragón y ágora).'],[4,'Insignia ⭐ y el ícono del telescopio.'],[5,'Insignia 👑 y el ícono de la corona.']];
+  var cur=levelOf(ME.points).n,PK=[[2,'Hexágono de nivel 2, una noticia más por día y dos íconos de avatar nuevos (águila y lobo).'],[3,'Hexágono de nivel 3, mesas de hasta 8 asientos, opiniones de hasta 300 palabras y dos íconos nuevos (dragón y ágora).'],[4,'Hexágono de nivel 4 y el ícono del telescopio.'],[5,'Hexágono de nivel 5 y el ícono de la corona.']];
   $('#rules').insertAdjacentHTML('beforeend','<div class="note lv-perks"><b>Beneficios de cada nivel</b><ul>'+PK.map(function(x){return '<li'+(x[0]<=cur?' class="got"':'')+'><b>Nivel '+x[0]+' · '+LEVELS[x[0]-1].name+':</b> '+x[1]+(x[0]<=cur?' ✓':'')+'</li>';}).join('')+'</ul><p class="hint">Desde el nivel 1 podés publicar 3 noticias por día, y cada nivel suma una más. Con el nivel 1 y 2 las mesas pueden tener hasta 6 asientos y las opiniones hasta 150 y 200 palabras.</p></div>');
   renderRateNote();
 }
