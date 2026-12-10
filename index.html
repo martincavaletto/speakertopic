@@ -689,6 +689,10 @@ function botText(news,lean,prev){
 }
 function newsById(id){for(var i=0;i<NEWS.length;i++)if(NEWS[i].id===id)return NEWS[i];return NEWS[0];}
 function safeUrl(u){return /^https?:\/\//i.test(u)?u:'#';}
+/* Los links de salida llevan utm_source=speakertopic, así cada portal ve en sus estadísticas el tráfico que le mandamos. */
+function outUrl(u){
+  try{var x=new URL(u);if(!/^https?:$/.test(x.protocol))return u;if(!x.searchParams.has('utm_source'))x.searchParams.set('utm_source','speakertopic');return x.toString();}catch(e){return u;}
+}
 function host(u){try{return new URL(u).hostname.replace(/^www\./,'');}catch(e){return u;}}
 
 /* ---------- Navegación ---------- */
@@ -1240,7 +1244,7 @@ function renderFeed(){
     return '<article class="news"><div class="news-top"><span class="topic">'+esc(n.topic)+'</span>'+(n.example?'<span class="tag">Ejemplo</span>':'')+'</div>'+
     '<div class="news-main"><div class="news-text"><h3>'+esc(n.title)+'</h3><p>'+esc(n.lede)+'</p></div>'+(safeImg(n.image)?'<img class="news-thumb" src="'+esc(safeImg(n.image))+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="132" height="88">':'')+'</div>'+
     '<div class="news-meta"><span>'+esc(host(n.url))+'</span><span>Publicó '+esc(n.author)+'</span><span><b id="vis-'+n.id+'">'+n.visits+'</b> visitas desde Mesa</span></div>'+
-    '<div class="news-actions"><a class="btn ghost" href="'+esc(safeUrl(n.url))+'" target="_blank" rel="noopener noreferrer" data-act="visit" data-id="'+n.id+'">Leer la nota completa <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 5 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></a>'+
+    '<div class="news-actions"><a class="btn ghost" href="'+esc(outUrl(safeUrl(n.url)))+'" target="_blank" rel="noopener" data-act="visit" data-id="'+n.id+'">Leer la nota completa <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 5 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></a>'+
     '<button class="btn" data-act="debate" data-id="'+n.id+'">Charlar esta nota</button>'+(n.example?'':(ACC&&n.authorUid===ACC.uid)?'<button class="link rep-link" data-act="news-del" data-id="'+n.id+'">Borrar mi noticia</button>':'<button class="link rep-link" data-act="report" data-kind="news" data-id="'+n.id+'">Denunciar</button>')+'</div></article>';
   }).join(''):'<p class="empty">Todavía no hay noticias en esta temática.</p>';
 }
