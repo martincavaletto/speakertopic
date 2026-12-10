@@ -686,6 +686,7 @@ function autofill(){
   var u=$('#pf-url').value.trim();
   if(!/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(u))return;
   if(!portalOK(u)){autoMsg(PORTAL_MSG);return;}
+  var dup0=dupFind(cleanUrl(u));if(dup0){autoMsg('Esa nota ya está publicada: «'+cleanTxt(dup0.title,70)+'». Podés abrir una mesa con ella.');return;}
   if(u===lastAuto)return;lastAuto=u;
   var seq=++autoSeq,ti=$('#pf-title'),le=$('#pf-lede'),ctl=new AbortController(),to=setTimeout(function(){ctl.abort();},9000);
   autoMsg('Buscando el titular y el copete…');setImg('');
@@ -852,6 +853,24 @@ function portal(url){
 var SOCIAL={'instagram.com':'Instagram','x.com':'X','twitter.com':'X','facebook.com':'Facebook','fb.watch':'Facebook','tiktok.com':'TikTok','youtube.com':'YouTube','youtu.be':'YouTube'};
 function socialName(url){return SOCIAL[portal(url)]||'';}
 /* saca los códigos de seguimiento que traen los links compartidos (Instagram, YouTube, redes) */
+/* ---------- Notas repetidas ---------- */
+var TRACK_P=/^(utm_.*|fbclid|gclid|igsh|igshid|mc_cid|mc_eid|ref|ref_src|si|feature|outputtype|_ga|cmpid|s|t)$/i;
+function normUrl(u){
+  try{var x=new URL(u),h=x.hostname.toLowerCase().replace(/^(www|m|amp)\./,''),p=x.pathname.replace(/\/amp\/?$/i,'').replace(/\/+$/,'');
+    var q=[];x.searchParams.forEach(function(v,k){if(!TRACK_P.test(k))q.push(k.toLowerCase()+'='+v);});q.sort();
+    return h+p.toLowerCase()+(q.length?'?'+q.join('&'):'');}catch(e){return String(u||'').toLowerCase();}
+}
+function urlId(u){
+  var key=normUrl(u);
+  function weak(){var a=0x811c9dc5,b=0x1b873593;for(var i=0;i<key.length;i++){a=Math.imul(a^key.charCodeAt(i),16777619)>>>0;b=Math.imul(b+key.charCodeAt(i),2654435761)>>>0;}return 'n'+a.toString(16).padStart(8,'0')+b.toString(16).padStart(8,'0')+key.length.toString(16);}
+  try{if(window.crypto&&crypto.subtle)return crypto.subtle.digest('SHA-256',new TextEncoder().encode(key)).then(function(buf){return 'n'+Array.from(new Uint8Array(buf)).map(function(x){return x.toString(16).padStart(2,'0');}).join('').slice(0,40);}).catch(function(){return weak();});}catch(e){}
+  return Promise.resolve(weak());
+}
+function dupFind(u){var k=normUrl(u),i;for(i=0;i<NEWS.length;i++){var n=NEWS[i];if(!n.example&&n.url&&normUrl(n.url)===k)return n;}return null;}
+function showDup(n){
+  dlg('<h3>Esta nota ya está publicada</h3><p>«'+esc(n.title)+'»'+(n.author?', subida por '+esc(n.author):'')+'.</p><p class="hint">En lugar de repetirla, podés abrir una mesa con esa nota y sumar a más gente a la misma conversación.</p>'+
+     '<div class="result-actions"><button class="btn" data-act="dup-debate" data-id="'+esc(n.id)+'">Debatir esta nota</button><button class="btn ghost" data-act="dlg-close">Cerrar</button></div>');
+}
 function cleanUrl(u){
   try{var x=new URL(u);if(!/^https?:$/.test(x.protocol))return u;
     var del=['igsh','igshid','fbclid','gclid'].concat(socialName(u)?['si','feature','s','t','ref_src']:[]);
@@ -1196,10 +1215,11 @@ $('#post-form').addEventListener('submit',function(ev){
   var ok=false;try{ok=/^https?:$/.test(new URL(url).protocol)&&url.length<=500;}catch(e){}
   if(!ok)return pfMsg('El link tiene que empezar con http:// o https://');
   if(!portalOK(url))return pfMsg(PORTAL_MSG);
+  var dup=dupFind(url);if(dup){showDup(dup);return pfMsg('Esa nota ya está publicada.');}
   if(findBad(title+' '+lede).length)return pfMsg('El titular o el copete tienen lenguaje no permitido.');
   var btn=form.querySelector('button[type=submit]');btn.disabled=true;pfMsg('Publicando…',true);
   FB.addNews({topic:topic,title:title,lede:lede,url:url,image:autoImage}).then(function(){form.reset();setImg('');autoMsg('');lastAuto='';pfMsg('Publicada. Ya la ven todos y podés abrir una mesa con ella.',true);})
-    .catch(function(e){console.error(e);pfMsg(fbError(e),false);})
+    .catch(function(e){console.error(e);pfMsg(e&&e.code==='permission-denied'?'Parece que esa nota ya está publicada. Buscala en el listado.':fbError(e),false);})
     .then(function(){btn.disabled=false;});
 });
 
@@ -1877,6 +1897,7 @@ document.addEventListener('click',function(ev){
   if(act==='filter'){filter=el.getAttribute('data-t');renderChips();renderFeed();}
   else if(act==='debate'){if(!TID){selNews=sid;$('#mesa-news').value=sid;}go('mesa');}
   else if(act==='go')go(el.getAttribute('data-v'));
+  else if(act==='dup-debate'){dlgClose();if(!TID){selNews=sid;$('#mesa-news').value=sid;}go('mesa');}
   else if(act==='table-create')createTable();
   else if(act==='table-join')joinTable(sid);
   else if(act==='table-open')openTable(sid);
@@ -1973,7 +1994,7 @@ var FB={
     return updateDoc(doc(db,'users',ACC.uid),{points:increment(d),wscore:ME.wscore}).catch(function(e){console.error(e);toast('No se pudieron guardar tus puntos: '+fbError(e));});
   },
   addNews:function(n){
-    return addDoc(collection(db,'news'),Object.assign({topic:n.topic,title:n.title,lede:n.lede,url:n.url,author:ACC.name,authorUid:ACC.uid,visits:0,createdAt:serverTimestamp()},safeImg(n.image)?{image:safeImg(n.image)}:{})).then(function(){
+    return urlId(n.url).then(function(nid){return setDoc(doc(db,'news',nid),Object.assign({topic:n.topic,title:n.title,lede:n.lede,url:n.url,author:ACC.name,authorUid:ACC.uid,visits:0,createdAt:serverTimestamp()},safeImg(n.image)?{image:safeImg(n.image)}:{}));}).then(function(){
       var t=today(),cnt=postsToday()+1;
       ME.postDay=t;ME.postsToday=cnt;renderQuota();
       return updateDoc(doc(db,'users',ACC.uid),{postDay:t,postsToday:cnt}).catch(function(e){console.error(e);});
