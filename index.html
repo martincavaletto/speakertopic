@@ -348,6 +348,13 @@ textarea:disabled{background:var(--surface-2);color:var(--muted)}
 .open-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;margin:0 0 14px;border:1px solid var(--line);border-left:4px solid #C23742;border-radius:8px;background:var(--surface);font-size:14px}
 
 #v-portales .rank h3{display:none}
+.av-ic.locked{opacity:.45;cursor:not-allowed;filter:grayscale(1)}
+.lv-perks{grid-column:1/-1}
+.lv-perks ul{margin:8px 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.lv-perks li.got{color:var(--muted)}
+.spk-w{display:flex;align-items:center;gap:8px}
+.spk-w .spk-name{position:relative;z-index:1}
+.spk-me .rk-p{outline:2px solid #C23742;outline-offset:-2px;border-radius:6px}
 /* Reglas */
 .stack{display:flex;flex-direction:column;gap:16px;max-width:760px}
 .stack ul{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
@@ -461,6 +468,7 @@ window.QUOTES=[
     <a href="#noticias" data-v="noticias">Noticias</a>
     <a href="#mesa" data-v="mesa">Mesas</a>
     <a href="#portales" data-v="portales">Portales</a>
+    <a href="#oradores" data-v="oradores">Oradores</a>
     <a href="#reglas" data-v="reglas">Cómo funciona</a>
   </nav>
 
@@ -522,6 +530,12 @@ window.QUOTES=[
     <div id="rank-portales"></div>
   </section>
 
+  <!-- ORADORES -->
+  <section id="v-oradores" hidden>
+    <div class="view-head"><div><h2>Mejores oradores de la semana</h2><p>Quienes más puntos sumaron en las mesas desde el lunes. Cada semana arranca de cero, así que todos tienen chance.</p></div></div>
+    <div id="rank-oradores"></div>
+  </section>
+
   <!-- REGLAS -->
   <section id="v-reglas" hidden>
     <div class="view-head"><div><h2>Cómo funciona</h2><p>Estas son las reglas de las mesas. Podés cambiarlas para las mesas que abras: cada mesa guarda las reglas de quien la abre. Las palabras no permitidas las define la administración del sitio y son las mismas para todas las mesas.</p></div></div>
@@ -570,25 +584,31 @@ function clampWords(t,max){var re=/\S+/g,m,c=0;while((m=re.exec(t))){c++;if(c===
 /* ---------- Estado y reglas ---------- */
 var DEFAULTS={seats:6,maxWords:92,startSec:15,endSec:40,turns:2,expel:'majority',againstSubtracts:false,badPenalty:10,badStrikes:2,badWords:'hdp, hijo de puta, la puta madre, la concha, mierda, pelotudo, pelotuda, forro, forra, idiota, estúpido, imbécil, puta, puto'};
 var S=Object.assign({},DEFAULTS);
-var ME={points:0,postDay:'',postsToday:0};
+var ME={points:0,postDay:'',postsToday:0,wscore:0};
 var ACC=null,authReady=false;
 var KEY='mesa-de-debate-prototipo';
 function load(){try{var j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.S)Object.keys(DEFAULTS).forEach(function(k){if(k in j.S&&typeof j.S[k]===typeof DEFAULTS[k])S[k]=j.S[k];});}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({S:S}));}catch(e){}}
 var LEVELS=[{n:1,name:'Parroquiano',min:0},{n:2,name:'Habitué',min:40},{n:3,name:'Tertuliano',min:120},{n:4,name:'Orador',min:260},{n:5,name:'Maestro de mesa',min:500}];
+var LV_BADGE=['','','🌿','🔥','⭐','👑'];
+function lvBadge(n){return LV_BADGE[n]||'';}
+function lvCap(k){var n=levelOf(ME.points).n;if(k==='seats')return n>=3?8:6;if(k==='maxWords')return n>=3?300:(n===2?200:150);return Infinity;}
+function fmax(f){return Math.min(f.max,lvCap(f.k));}
 function levelOf(p){var l=LEVELS[0];LEVELS.forEach(function(x){if(p>=x.min)l=x;});return l;}
 function acctHTML(){
   if(!authReady)return '<div class="acct"><span class="hint">Conectando…</span></div>';
   return ACC?'<div class="acct"><button class="av-btn" type="button" data-act="avatar" title="Cambiar tu avatar" aria-label="Cambiar tu avatar">'+avHTML(myAv(),ACC.uid,28)+'</button><b>'+esc(ACC.name)+'</b><span class="hint">con '+esc(ACC.provider)+'</span>'+(ACC.verified?'':'<button class="link warnlink" data-act="verify">Verificá tu correo</button>')+'<button class="link" data-act="logout">Salir</button></div>'
     :'<div class="acct"><button class="btn" data-act="auth-open">Ingresar o registrarme</button><span class="hint">Gratis, con Google o email</span></div>';
 }
+var lastLvN=0;
 function renderMe(){
   var L=levelOf(ME.points),next=LEVELS.filter(function(x){return x.min>ME.points;})[0];
   var pct=next?(ME.points-L.min)/(next.min-L.min)*100:100;
-  $('#me').innerHTML=acctHTML()+'<div class="me-top"><span class="lvl">Nivel '+L.n+'</span><span class="me-name">'+L.name+'</span><span class="pts">'+ME.points+' pts</span></div>'+
+  $('#me').innerHTML=acctHTML()+'<div class="me-top"><span class="lvl">Nivel '+L.n+'</span><span class="me-name">'+(lvBadge(L.n)?lvBadge(L.n)+' ':'')+L.name+'</span><span class="pts">'+ME.points+' pts</span></div>'+
     '<div class="meter" role="img" aria-label="Avance hacia el próximo nivel"><i style="width:'+pct.toFixed(0)+'%"></i></div>'+
     '<div class="me-next">'+(next?'Faltan '+(next.min-ME.points)+' pts para el nivel '+next.n:'Nivel máximo')+'</div>';
   renderQuota();renderMesaHead();
+  if(lastLvN!==L.n){var firstLv=lastLvN===0;lastLvN=L.n;if(!firstLv||L.n>1){try{renderRules();}catch(e){}}}
 }
 var toastT;
 function toast(msg){var t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){t.hidden=true;},4200);}
@@ -627,7 +647,7 @@ function safeUrl(u){return /^https?:\/\//i.test(u)?u:'#';}
 function host(u){try{return new URL(u).hostname.replace(/^www\./,'');}catch(e){return u;}}
 
 /* ---------- Navegación ---------- */
-var VIEWS=['noticias','mesa','portales','reglas'];
+var VIEWS=['noticias','mesa','portales','oradores','reglas'];
 function show(v){
   if(VIEWS.indexOf(v)<0)v='noticias';
   VIEWS.forEach(function(x){
@@ -636,6 +656,7 @@ function show(v){
     if(x===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
   if(v==='mesa'){renderMesaHead();if(T)renderTableView();else renderLobby();}
+  if(v==='oradores')renderSpeakers();
   if(v==='reglas')renderRateNote();
 }
 window.addEventListener('hashchange',function(){show(location.hash.slice(1));});
@@ -858,12 +879,40 @@ function renderRank(){
   if(a)a.innerHTML=rankHTML();
 }
 
+/* ---------- Mejores oradores de la semana ---------- */
+function weekIdx(){return Math.floor((Date.now()-1578279600000)/604800000);}
+var SPK=[];
+function listenSpeakers(){
+  unlistenSpeakers();
+  try{unsubs.spk=onSnapshot(query(collection(db,'users'),orderBy('wscore','desc'),limit(30)),function(snap){
+    SPK=snap.docs.map(function(d){var x=d.data();x.id=d.id;return x;});renderSpeakers();
+  },function(e){console.warn('No se pudo leer el ranking de oradores',e&&e.code);SPK=[];renderSpeakers();});}catch(e){}
+}
+function unlistenSpeakers(){if(unsubs.spk){unsubs.spk();unsubs.spk=null;}SPK=[];}
+function renderSpeakers(){
+  var el=$('#rank-oradores');if(!el)return;
+  if(!ACC){el.innerHTML='<div class="panel"><p class="hint">Ingresá para ver quiénes lideran la semana.</p><div class="result-actions"><button class="btn" data-act="auth-open">Ingresar o registrarme</button></div></div>';return;}
+  var wk=weekIdx()*100000,list=SPK.filter(function(u){return (+u.wscore||0)>wk;}).slice(0,10),medal=['🥇','🥈','🥉'];
+  var h='<section class="panel rank" aria-label="Mejores oradores de la semana">';
+  if(!list.length)h+='<p class="hint">Todavía nadie sumó puntos esta semana. Sentate a una mesa y arrancá vos.</p>';
+  else{
+    var max=(+list[0].wscore)-wk;
+    h+='<ol>'+list.map(function(u,i){
+      var pts=(+u.wscore)-wk,me=ACC&&u.id===ACC.uid,lv=levelOf(+u.points||0).n;
+      return '<li class="spk'+(me?' spk-me':'')+'"><span class="rk-n">'+(medal[i]||(i+1))+'</span><span class="rk-p spk-w">'+avHTML(String(u.avatar||''),u.id,24)+'<span class="spk-name">'+(lvBadge(lv)?lvBadge(lv)+' ':'')+esc(u.name||'Usuario')+(me?' <small class="rk-tag">vos</small>':'')+'</span><i style="width:'+Math.max(6,Math.round(pts/max*100))+'%"></i></span><span class="rk-c"><b>'+pts+'</b> pts</span></li>';
+    }).join('')+'</ol>';
+  }
+  var mine=ME.wscore>wk?ME.wscore-wk:0;
+  h+='<p class="hint">Tus puntos de esta semana: <b>'+mine+'</b>. El ranking se reinicia cada lunes a las 0:00 (hora de Argentina) y cuenta los puntos que sumás en las mesas.</p></section>';
+  el.innerHTML=h;
+}
 /* ---------- Avatares ---------- */
 var AV_COLORS=['#C23742','#C77B30','#B8942F','#3E8E6B','#2F7F9E','#5B5BD6','#8E4FA8','#6F6A6D'];
-var AV_ICONS=['☕','🦉','🦊','🐢','📚','🎩','🌵','🎸','🧭','🦁','🐙','🌙'];
-var AV_NAMES=['café','búho','zorro','tortuga','libros','galera','cactus','guitarra','brújula','león','pulpo','luna'];
+var AV_ICONS=['☕','🦉','🦊','🐢','📚','🎩','🌵','🎸','🧭','🦁','🐙','🌙','🦅','🐺','🐉','🏛️','🔭','👑'];
+var ICON_LV=[1,1,1,1,1,1,1,1,1,1,1,1,2,2,3,3,4,5];
+var AV_NAMES=['café','búho','zorro','tortuga','libros','galera','cactus','guitarra','brújula','león','pulpo','luna','águila','lobo','dragón','ágora','telescopio','corona'];
 function avHash(s){var h=0;for(var k=0;k<s.length;k++)h=(h*31+s.charCodeAt(k))>>>0;return h;}
-function defAv(uid){var h=avHash(String(uid||'x'));h=Math.imul(h^(h>>>16),0x45d9f3b)>>>0;h=Math.imul(h^(h>>>16),0x45d9f3b)>>>0;h=(h^(h>>>16))>>>0;return (h%AV_COLORS.length)+'.'+((h>>>8)%AV_ICONS.length);}
+function defAv(uid){var h=avHash(String(uid||'x'));h=Math.imul(h^(h>>>16),0x45d9f3b)>>>0;h=Math.imul(h^(h>>>16),0x45d9f3b)>>>0;h=(h^(h>>>16))>>>0;return (h%AV_COLORS.length)+'.'+((h>>>8)%12);}
 function avParse(code,uid){
   var m=/^(\d{1,2})\.(\d{1,2})$/.exec(String(code||'')),c=m?+m[1]:-1,i=m?+m[2]:-1;
   if(c<0||c>=AV_COLORS.length||i<0||i>=AV_ICONS.length){m=/^(\d+)\.(\d+)$/.exec(defAv(uid));c=+m[1];i=+m[2];}
@@ -885,7 +934,8 @@ function openAvatar(){
   var a=avParse(ME.avatar,ACC.uid);avDraft={c:a.c,i:a.i};
   dlg('<h3>Tu avatar</h3><div class="av-prev"><span id="av-prev"></span><b>'+esc(ACC.name)+'</b></div>'+
     '<div class="av-grid" role="group" aria-label="Color">'+AV_COLORS.map(function(c,k){return '<button type="button" class="av-sw" data-act="av-color" data-k="'+k+'" style="background:'+c+'" aria-label="Color '+(k+1)+'" aria-pressed="false"></button>';}).join('')+'</div>'+
-    '<div class="av-grid" role="group" aria-label="Ícono">'+AV_ICONS.map(function(ic,k){return '<button type="button" class="av-ic" data-act="av-icon" data-k="'+k+'" aria-label="'+AV_NAMES[k]+'" aria-pressed="false">'+ic+'</button>';}).join('')+'</div>'+
+    '<div class="av-grid" role="group" aria-label="Ícono">'+AV_ICONS.map(function(ic,k){var lk=ICON_LV[k]>levelOf(ME.points).n;return '<button type="button" class="av-ic'+(lk?' locked':'')+'" data-act="av-icon" data-k="'+k+'" aria-label="'+AV_NAMES[k]+(lk?' (se desbloquea en el nivel '+ICON_LV[k]+')':'')+'"'+(lk?' title="Se desbloquea en el nivel '+ICON_LV[k]+'" aria-disabled="true"':'')+' aria-pressed="false">'+(lk?'🔒':ic)+'</button>';}).join('')+'</div>'+
+    '<p class="hint">Los íconos con candado se desbloquean al subir de nivel.</p>'+
     '<div class="warn" id="av-msg" role="status"></div>'+
     '<div class="result-actions"><button class="btn" type="button" data-act="av-save">Guardar</button><button class="btn ghost" type="button" data-act="dlg-close">Cancelar</button></div>');
   avRefresh();
@@ -1328,7 +1378,7 @@ function tableTx(mutate){
   });
 }
 function newPlayer(){return {avatar:myAv(),name:ACC.name,level:levelOf(ME.points).n,joinedAt:Date.now(),active:true,turns:0,strikes:0,seen:Date.now()};}
-function cfgFromS(){return {startSec:S.startSec,endSec:S.endSec,maxWords:S.maxWords,turns:S.turns,expel:S.expel,againstSubtracts:!!S.againstSubtracts,badPenalty:BADPEN,badStrikes:BADSTR};}
+function cfgFromS(){return {startSec:S.startSec,endSec:S.endSec,maxWords:clamp(S.maxWords,FM.maxWords.min,fmax(FM.maxWords)),turns:S.turns,expel:S.expel,againstSubtracts:!!S.againstSubtracts,badPenalty:BADPEN,badStrikes:BADSTR};}
 
 /* lista de mesas abiertas */
 function listenTables(){
@@ -1391,7 +1441,7 @@ function createTable(){
   if(TID)return;
   var n=newsById(selNews),pl={};pl[ACC.uid]=newPlayer();
   $('#mesa-btn').disabled=true;
-  addDoc(collection(db,'tables'),{newsId:String(n.id),newsTitle:n.title,newsTopic:n.topic,hostUid:ACC.uid,hostName:ACC.name,status:'waiting',maxSeats:clamp(S.seats,2,8),cfg:cfgFromS(),players:pl,round:0,queue:[],cur:'',phase:'idle',turnNo:0,expel:{},events:[],finishNote:'',createdAt:serverTimestamp()})
+  addDoc(collection(db,'tables'),{newsId:String(n.id),newsTitle:n.title,newsTopic:n.topic,hostUid:ACC.uid,hostName:ACC.name,status:'waiting',maxSeats:clamp(S.seats,2,Math.min(8,lvCap('seats'))),cfg:cfgFromS(),players:pl,round:0,queue:[],cur:'',phase:'idle',turnNo:0,expel:{},events:[],finishNote:'',createdAt:serverTimestamp()})
     .then(function(d){openTable(d.id);})
     .catch(function(e){console.error(e);toast(fbError(e));})
     .then(function(){$('#mesa-btn').disabled=false;});
@@ -1561,7 +1611,7 @@ function drawTable(){
     var speaking=!!p&&T.status==='live'&&T.cur===u&&(T.phase==='wait'||T.phase==='write');
     var isMe=!!ACC&&u===ACC.uid,cls='seat'+(speaking?' speaking':'')+(p&&!p.active?' out':'')+(isMe?' me':'')+(!p?' empty':'');
     var av=p?avParse(p.avatar,u):null,name=p?p.name:'Libre',ini=av?av.icon:'';
-    var nm=name.length>12?name.slice(0,11)+'…':name;
+    var bdg=p?lvBadge(p.level):'',nm=(bdg?bdg+' ':'')+(name.length>(bdg?10:12)?name.slice(0,bdg?9:11)+'…':name);
     h+='<g class="'+cls+'"><title>'+esc(name)+'</title>'+(speaking?'<circle class="pulse" cx="'+X+'" cy="'+Y+'" r="'+SR+'"/>':'')+
        '<circle class="body" '+(av?'style="fill:'+av.color+'" ':'')+'cx="'+X+'" cy="'+Y+'" r="'+SR+'"/><text class="ini'+(av?' emo':'')+'" x="'+X+'" y="'+Y+'">'+esc(ini)+'</text>';
     if(p){
@@ -1582,7 +1632,7 @@ function renderRoster(){
   el.innerHTML='<h3>En la mesa</h3><ul>'+allIds(T).map(function(u){
     var p=T.players[u],t=tallyOf(u),isMe=ACC&&u===ACC.uid,can=T.status==='live'&&isActive()&&!isMe&&p.active;
     var ev=((T.expel&&T.expel[u])||[]).filter(function(x){return T.players[x]&&T.players[x].active;});
-    return '<li class="'+(p.active?'':'out')+'">'+avHTML(p.avatar,u,30)+'<div class="who"><b>'+esc(p.name)+(isMe?'<i class="you">vos</i>':'')+(u===T.hostUid&&T.status==='waiting'?'<i class="you">anfitrión</i>':'')+'</b><span>Nivel '+(p.level||1)+' · '+(p.turns||0)+((p.turns||0)===1?' turno':' turnos')+'</span></div>'+
+    return '<li class="'+(p.active?'':'out')+'">'+avHTML(p.avatar,u,30)+'<div class="who"><b>'+(lvBadge(p.level)?lvBadge(p.level)+' ':'')+esc(p.name)+(isMe?'<i class="you">vos</i>':'')+(u===T.hostUid&&T.status==='waiting'?'<i class="you">anfitrión</i>':'')+'</b><span>Nivel '+(p.level||1)+' · '+(p.turns||0)+((p.turns||0)===1?' turno':' turnos')+'</span></div>'+
       '<span class="votes" title="Votos a favor y en contra"><span class="f">+'+t.f+'</span> <span class="a">−'+t.a+'</span></span>'+
       giftHTML(u,can)+
       (can?'<button class="mini" data-act="expel" data-k="'+esc(u)+'" aria-pressed="'+(ev.indexOf(ACC.uid)>=0)+'" title="Pedir que se lo expulse de la mesa">Expulsar '+ev.length+'/'+requiredExpel(T,u)+'</button>':(!p.active?'<span class="chip">Fuera</span>':''))+'</li>';
@@ -1799,9 +1849,11 @@ function renderRules(){
       if(f.type==='area')return '<div class="field sel"><label for="'+id+'">'+f.l+'<small>separadas por coma</small></label><textarea id="'+id+'" rows="5" data-k="'+f.k+'">'+esc(S[f.k])+'</textarea></div>';
       if(f.type==='check')return '<div class="field chk"><label for="'+id+'">'+f.l+'</label><input type="checkbox" id="'+id+'" data-k="'+f.k+'"'+(S[f.k]?' checked':'')+'></div>';
       if(f.type==='select')return '<div class="field sel"><label for="'+id+'">'+f.l+'</label><select id="'+id+'" data-k="'+f.k+'">'+f.opts.map(function(o){return '<option value="'+o[0]+'"'+(String(S[f.k])===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div>';
-      return '<div class="field"><label for="'+id+'">'+f.l+'<small>'+f.u+' · entre '+f.min+' y '+f.max+'</small></label><input type="number" id="'+id+'" data-k="'+f.k+'" min="'+f.min+'" max="'+f.max+'" value="'+S[f.k]+'"></div>';
+      return '<div class="field"><label for="'+id+'">'+f.l+'<small>'+f.u+' · entre '+f.min+' y '+fmax(f)+(fmax(f)<f.max?' (más con el nivel 3)':'')+'</small></label><input type="number" id="'+id+'" data-k="'+f.k+'" min="'+f.min+'" max="'+fmax(f)+'" value="'+Math.min(S[f.k],fmax(f))+'"></div>';
     }).join('')+'</div>';
   }).join('');
+  var cur=levelOf(ME.points).n,PK=[[2,'Insignia 🌿, una noticia más por día y dos íconos de avatar nuevos (águila y lobo).'],[3,'Insignia 🔥, mesas de hasta 8 asientos, opiniones de hasta 300 palabras y dos íconos nuevos (dragón y ágora).'],[4,'Insignia ⭐ y el ícono del telescopio.'],[5,'Insignia 👑 y el ícono de la corona.']];
+  $('#rules').insertAdjacentHTML('beforeend','<div class="note lv-perks"><b>Beneficios de cada nivel</b><ul>'+PK.map(function(x){return '<li'+(x[0]<=cur?' class="got"':'')+'><b>Nivel '+x[0]+' · '+LEVELS[x[0]-1].name+':</b> '+x[1]+(x[0]<=cur?' ✓':'')+'</li>';}).join('')+'</ul><p class="hint">Desde el nivel 1 podés publicar 3 noticias por día, y cada nivel suma una más. Con el nivel 1 y 2 las mesas pueden tener hasta 6 asientos y las opiniones hasta 150 y 200 palabras.</p></div>');
   renderRateNote();
 }
 function renderRateNote(){
@@ -1813,7 +1865,7 @@ $('#rules').addEventListener('change',function(ev){
   if(f.type==='check')S[k]=el.checked;
   else if(f.type==='area')S[k]=el.value;
   else if(f.type==='select')S[k]=typeof DEFAULTS[k]==='number'?+el.value:el.value;
-  else{var v=parseInt(el.value,10);if(isNaN(v))v=DEFAULTS[k];S[k]=clamp(v,f.min,f.max);el.value=S[k];}
+  else{var v=parseInt(el.value,10);if(isNaN(v))v=DEFAULTS[k];S[k]=clamp(v,f.min,fmax(f));el.value=S[k];}
   save();renderRateNote();updateWc('m');
 });
 
@@ -1841,7 +1893,7 @@ document.addEventListener('click',function(ev){
   else if(act==='img-remove')setImg('');
   else if(act==='avatar')openAvatar();
   else if(act==='av-color'){avDraft.c=+el.getAttribute('data-k');avRefresh();}
-  else if(act==='av-icon'){avDraft.i=+el.getAttribute('data-k');avRefresh();}
+  else if(act==='av-icon'){var ik=+el.getAttribute('data-k');if(ICON_LV[ik]<=levelOf(ME.points).n){avDraft.i=ik;avRefresh();}else toast('Ese ícono se desbloquea en el nivel '+ICON_LV[ik]+'.');}
   else if(act==='av-save')saveAvatar();
   else if(act==='dlg-close')dlgClose();
   else if(act==='verify')verifyDlg();
@@ -1917,7 +1969,8 @@ var FB={
   out:function(){return signOut(auth);},
   addPoints:function(d){
     if(!ACC||!d)return;
-    return updateDoc(doc(db,'users',ACC.uid),{points:increment(d)}).catch(function(e){console.error(e);toast('No se pudieron guardar tus puntos: '+fbError(e));});
+    var wk=weekIdx()*100000,base=ME.wscore>=wk?ME.wscore:wk;ME.wscore=Math.max(wk,base+d);
+    return updateDoc(doc(db,'users',ACC.uid),{points:increment(d),wscore:ME.wscore}).catch(function(e){console.error(e);toast('No se pudieron guardar tus puntos: '+fbError(e));});
   },
   addNews:function(n){
     return addDoc(collection(db,'news'),Object.assign({topic:n.topic,title:n.title,lede:n.lede,url:n.url,author:ACC.name,authorUid:ACC.uid,visits:0,createdAt:serverTimestamp()},safeImg(n.image)?{image:safeImg(n.image)}:{})).then(function(){
@@ -1939,14 +1992,14 @@ function ensureProfile(user){
   });
 }
 function onUser(user){
-  if(!user){ACC=null;ME.points=0;ME.postDay='';ME.postsToday=0;ME.avatar='';authReady=true;AUTHUSER=null;leaveLocal();unlistenTables();renderMe();renderLobby();if(PENDING){go('mesa');toast('Ingresá para entrar a la mesa a la que te invitaron.');openAuth('mesa');}return;}
+  if(!user){ACC=null;ME.points=0;ME.wscore=0;unlistenSpeakers();ME.postDay='';ME.postsToday=0;ME.avatar='';authReady=true;AUTHUSER=null;leaveLocal();unlistenTables();renderMe();renderLobby();if(PENDING){go('mesa');toast('Ingresá para entrar a la mesa a la que te invitaron.');openAuth('mesa');}return;}
   ensureProfile(user).then(function(p){
     var g=(user.providerData||[]).some(function(x){return x&&x.providerId==='google.com';});
     ACC={uid:user.uid,name:p.name,provider:g?'Google':'email',verified:!!user.emailVerified};AUTHUSER=user;
-    ME.points=+p.points||0;ME.postDay=p.postDay||'';ME.postsToday=+p.postsToday||0;ME.avatar=String(p.avatar||'');
+    ME.points=+p.points||0;ME.wscore=+p.wscore||0;ME.postDay=p.postDay||'';ME.postsToday=+p.postsToday||0;ME.avatar=String(p.avatar||'');
     pendingName=null;authReady=true;
     var open=!$('#auth').hidden,next=authNext;
-    renderMe();listenTables();renderLobby();
+    renderMe();listenTables();listenSpeakers();renderLobby();
     if(PENDING){var pid=PENDING;PENDING=null;history.replaceState(null,'',location.pathname+location.hash);go('mesa');openTable(pid);}
     if(open){closeAuth();toast('Listo, '+ACC.name+'. Ya estás adentro.');if(next==='mesa')go('mesa');if(!ACC.verified)setTimeout(function(){verifyDlg();},500);}
   }).catch(function(e){
