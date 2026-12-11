@@ -1547,7 +1547,9 @@ function createTable(){
   var q=($('#mesa-q').value||'').replace(/\s+/g,' ').trim().slice(0,140);
   if(q&&findBad(q,S.badWords).length){toast('La pregunta tiene lenguaje no permitido. Reescribila.');return;}
   $('#mesa-btn').disabled=true;
-  addDoc(collection(db,'tables'),{newsId:String(n.id),newsTitle:n.title,newsTopic:n.topic,question:q,hostUid:ACC.uid,hostName:ACC.name,status:'waiting',maxSeats:clamp(S.seats,2,Math.min(8,lvCap('seats'))),cfg:cfgFromS(),players:pl,round:0,queue:[],cur:'',phase:'idle',turnNo:0,expel:{},events:[],finishNote:'',createdAt:serverTimestamp()})
+  var td={newsId:String(n.id),newsTitle:n.title,newsTopic:n.topic,hostUid:ACC.uid,hostName:ACC.name,status:'waiting',maxSeats:clamp(S.seats,2,Math.min(8,lvCap('seats'))),cfg:cfgFromS(),players:pl,round:0,queue:[],cur:'',phase:'idle',turnNo:0,expel:{},events:[],finishNote:'',createdAt:serverTimestamp()};
+  if(q)td.question=q;
+  addDoc(collection(db,'tables'),td)
     .then(function(d){openTable(d.id);})
     .catch(function(e){console.error(e);toast(fbError(e));})
     .then(function(){$('#mesa-btn').disabled=false;});
