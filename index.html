@@ -100,6 +100,12 @@ textarea:disabled{background:var(--surface-2);color:var(--muted)}
 .av{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--seat);font:600 13px var(--font-display);flex:none;background:var(--surface)}
 
 /* Noticias */
+#mesa-q{width:100%;min-width:220px}
+.q-pin{margin:10px 0 0;padding:10px 14px;border-left:4px solid var(--amber);background:var(--surface);border-radius:0 10px 10px 0;font-size:15px}
+.q-pin b{display:block;font-size:12.5px;color:var(--muted);font-weight:700;margin-bottom:2px}
+.q-lobby{font-style:italic;color:var(--muted);margin:2px 0 0;font-size:14px}
+.vote.o[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+.op.offtopic{opacity:.6}.op.offtopic p{text-decoration:line-through;text-decoration-color:var(--muted)}
 .goto-post{display:none}
 @keyframes readyPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brand) 65%,transparent);transform:scale(1)}60%{box-shadow:0 0 0 14px transparent;transform:scale(1.04)}100%{box-shadow:0 0 0 0 transparent;transform:scale(1)}}
 .btn.ready{animation:readyPulse 1.3s ease-out infinite}
@@ -556,6 +562,7 @@ window.QUOTES=[
       <div><h2 id="mesa-h">Mesas de debate</h2><p id="mesa-sub"></p><div id="mesa-topic" hidden></div></div>
       <div class="head-actions">
         <label for="mesa-news">Noticia para una mesa nueva<select id="mesa-news"></select></label>
+        <label for="mesa-q">Pregunta para debatir (opcional)<input type="text" id="mesa-q" maxlength="140" placeholder="Ej.: ¿Está bien que se trate sin consenso?"></label>
         <button class="btn" id="mesa-btn" data-act="table-create">Abrir una mesa nueva</button>
       </div>
     </div>
@@ -1409,7 +1416,7 @@ function simDictate(p){
   vnote(p,'Dictado simulado: el texto es de ejemplo. Podés editarlo antes de enviar.');
 }
 function audioLabel(e){var s=Math.max(3,Math.round(e.words/2.3));return 'Audio · 0:'+String(s).padStart(2,'0')+' · con transcripción';}
-function extras(e){return (e.audio?'<span class="audio">'+audioLabel(e)+'</span>':'')+(e.flag?'<span class="flagtag">Lenguaje no permitido · se tapó</span>':'');}
+function extras(e){return (e.audio?'<span class="audio">'+audioLabel(e)+'</span>':'')+(isOff(e)?'<span class="flagtag">Fuera de tema · no suma puntos</span>':'')+(e.flag?'<span class="flagtag">Lenguaje no permitido · se tapó</span>':'');}
 
 var SEEN={},OPSSEEN=false;
 /* ---------- MESA (en tiempo real) ---------- */
@@ -1451,7 +1458,14 @@ function requiredExpel(t,uid){
   if(t.cfg.expel==='twothirds')return Math.ceil(v*2/3);
   return Math.floor(v/2)+1;
 }
-function tallyOf(uid,ops){var f=0,a=0;(ops||OPS).forEach(function(o){if(o.uid===uid){f+=o.fav||0;a+=o.against||0;}});return {f:f,a:a};}
+function isOff(o){
+  if(!T||!o||o.flag)return false;
+  var v=activeIds(T).filter(function(u){return u!==o.uid;}).length;if(v<1)return false;
+  var need=Math.min(v,Math.max(2,Math.floor(v/2)+1));
+  return (o.off||0)>=need;
+}
+function offCount(uid,ops){var n=0;(ops||OPS).forEach(function(o){if(o.uid===uid&&isOff(o))n++;});return n;}
+function tallyOf(uid,ops){var f=0,a=0;(ops||OPS).forEach(function(o){if(o.uid===uid&&!isOff(o)){f+=o.fav||0;a+=o.against||0;}});return {f:f,a:a};}
 function tableTx(mutate){
   var ref=doc(db,'tables',TID);
   return runTransaction(db,function(tx){
@@ -1499,7 +1513,7 @@ function lobbyCard(t){
   if(inT)btn='<button class="btn" data-act="table-open" data-id="'+sid+'">Volver a la mesa</button>';
   else btn=(!live&&free?'<button class="btn" data-act="table-join" data-id="'+sid+'">Sentarme</button>':'')+'<button class="btn ghost" data-act="table-open" data-id="'+sid+'" title="Ver el debate sin sentarte ni opinar">Mirar sin entrar</button>';
   return '<article class="news"><div class="news-top"><span class="topic">'+esc(t.newsTopic)+'</span><span class="tag">'+(live?'En debate':'Esperando gente')+'</span></div>'+
-    '<h3>'+esc(t.newsTitle)+'</h3>'+
+    '<h3>'+esc(t.newsTitle)+'</h3>'+(t.question?'<p class="q-lobby">“'+esc(t.question)+'”</p>':'')+
     '<div class="seatline" role="group" aria-label="'+n+' de '+t.maxSeats+' lugares ocupados">'+Array.apply(null,Array(t.maxSeats)).map(function(_,k){return '<i class="'+(k<n?'on':'')+'"></i>';}).join('')+'<b>'+n+(n===1?' persona debatiendo':' personas debatiendo')+'</b><span class="occ '+(free?'free':'full')+'">'+occ+'</span></div>'+
     '<div class="news-meta"><span>'+state+'</span><span>Abrió '+esc(t.hostName)+ago(t)+'</span></div>'+
     '<div class="news-actions">'+btn+(!live&&free?'<button class="btn ghost" data-act="table-wa" data-id="'+sid+'">Invitar por WhatsApp</button>':'')+'</div></article>';
@@ -1530,8 +1544,10 @@ function createTable(){
   if(needVerified())return;
   if(TID)return;
   var n=newsById(selNews),pl={};pl[ACC.uid]=newPlayer();
+  var q=($('#mesa-q').value||'').replace(/\s+/g,' ').trim().slice(0,140);
+  if(q&&findBad(q,S.badWords).length){toast('La pregunta tiene lenguaje no permitido. Reescribila.');return;}
   $('#mesa-btn').disabled=true;
-  addDoc(collection(db,'tables'),{newsId:String(n.id),newsTitle:n.title,newsTopic:n.topic,hostUid:ACC.uid,hostName:ACC.name,status:'waiting',maxSeats:clamp(S.seats,2,Math.min(8,lvCap('seats'))),cfg:cfgFromS(),players:pl,round:0,queue:[],cur:'',phase:'idle',turnNo:0,expel:{},events:[],finishNote:'',createdAt:serverTimestamp()})
+  addDoc(collection(db,'tables'),{newsId:String(n.id),newsTitle:n.title,newsTopic:n.topic,question:q,hostUid:ACC.uid,hostName:ACC.name,status:'waiting',maxSeats:clamp(S.seats,2,Math.min(8,lvCap('seats'))),cfg:cfgFromS(),players:pl,round:0,queue:[],cur:'',phase:'idle',turnNo:0,expel:{},events:[],finishNote:'',createdAt:serverTimestamp()})
     .then(function(d){openTable(d.id);})
     .catch(function(e){console.error(e);toast(fbError(e));})
     .then(function(){$('#mesa-btn').disabled=false;});
@@ -1656,11 +1672,11 @@ function renderMesaHead(){
   hh.hidden=inT;sub.hidden=inT;tp.hidden=!inT;
   if(inT){
     var nw=null;for(var q=0;q<REAL.length;q++)if(REAL[q].id===T.newsId)nw=REAL[q];
-    var im=nw?safeImg(nw.image):'',key=T.newsId+'|'+T.newsTitle+'|'+im;
+    var im=nw?safeImg(nw.image):'',key=T.newsId+'|'+T.newsTitle+'|'+im+'|'+(T.question||'');
     if(tp.getAttribute('data-key')!==key){
       tp.setAttribute('data-key',key);
       tp.innerHTML=(im?'<img class="news-thumb" src="'+esc(im)+'" alt="" referrerpolicy="no-referrer" decoding="async" width="112" height="76">':'')+
-        '<div><span class="topic-lbl">Se debate</span><h2 class="topic-title">'+esc(T.newsTitle)+'</h2></div>';
+        '<div><span class="topic-lbl">Se debate</span><h2 class="topic-title">'+esc(T.newsTitle)+'</h2>'+(T.question?'<p class="q-pin"><b>Pregunta de la mesa</b>'+esc(T.question)+'</p>':'')+'</div>';
     }
   }else tp.removeAttribute('data-key');
 }
@@ -1733,9 +1749,9 @@ function renderRoster(){
 }
 function opHTML(o){
   var mine=!!ACC&&o.uid===ACC.uid,my=BAL[o.id]||null,words=(T&&T.cfg&&T.cfg.badWords)||S.badWords;
-  return '<article class="op'+(mine?' mine':'')+(o.flag?' flag':'')+'"><header>'+avHTML((T&&T.players&&T.players[o.uid]&&T.players[o.uid].avatar)||'',o.uid,30)+'<b>'+esc(o.name||'')+(mine?' <span class="meta">(vos)</span>':'')+'</b><span class="meta">'+(o.words||0)+' palabras</span></header><p>'+esc(maskBad(String(o.text||''),words))+'</p>'+extras(o)+
+  return '<article class="op'+(mine?' mine':'')+(o.flag?' flag':'')+(isOff(o)?' offtopic':'')+'"><header>'+avHTML((T&&T.players&&T.players[o.uid]&&T.players[o.uid].avatar)||'',o.uid,30)+'<b>'+esc(o.name||'')+(mine?' <span class="meta">(vos)</span>':'')+'</b><span class="meta">'+(o.words||0)+' palabras</span></header><p>'+esc(maskBad(String(o.text||''),words))+'</p>'+extras(o)+
     '<div class="vote-row"><button class="vote f" data-act="vote" data-id="'+esc(o.id)+'" data-dir="f" aria-pressed="'+(my==='f')+'"'+(mine?' disabled':'')+'>A favor <b>'+(o.fav||0)+'</b></button>'+
-    '<button class="vote a" data-act="vote" data-id="'+esc(o.id)+'" data-dir="a" aria-pressed="'+(my==='a')+'"'+(mine?' disabled':'')+'>En contra <b>'+(o.against||0)+'</b></button>'+(mine?'':'<button class="link rep-link" data-act="report" data-kind="opinion" data-id="'+esc(o.id)+'">Denunciar</button>')+'</div></article>';
+    '<button class="vote a" data-act="vote" data-id="'+esc(o.id)+'" data-dir="a" aria-pressed="'+(my==='a')+'"'+(mine?' disabled':'')+'>En contra <b>'+(o.against||0)+'</b></button>'+'<button class="vote o" data-act="vote" data-id="'+esc(o.id)+'" data-dir="o" aria-pressed="'+(my==='o')+'"'+(mine?' disabled':'')+' title="Esta opinión no tiene que ver con la nota ni con la pregunta">Fuera de tema <b>'+(o.off||0)+'</b></button>'+(mine?'':'<button class="link rep-link" data-act="report" data-kind="opinion" data-id="'+esc(o.id)+'">Denunciar</button>')+'</div></article>';
 }
 function renderLog(){
   var el=$('#log');if(!T){el.innerHTML='';return;}
@@ -1822,10 +1838,10 @@ function voteOp(opId,dir){
   var opRef=doc(db,'tables',TID,'opinions',opId),balRef=doc(db,'tables',TID,'ballots',ACC.uid);
   runTransaction(db,function(tx){return tx.get(balRef).then(function(bs){
     var votes=(bs.exists()&&bs.data().votes)||{},cur=votes[opId]||null,next=(cur===dir)?null:dir;
-    var df=(next==='f'?1:0)-(cur==='f'?1:0),da=(next==='a'?1:0)-(cur==='a'?1:0);
+    var df=(next==='f'?1:0)-(cur==='f'?1:0),da=(next==='a'?1:0)-(cur==='a'?1:0),dof=(next==='o'?1:0)-(cur==='o'?1:0);
     if(next)votes[opId]=next;else delete votes[opId];
     tx.set(balRef,{votes:votes});
-    tx.update(opRef,{fav:increment(df),against:increment(da)});
+    var up={fav:increment(df),against:increment(da)};if(dof)up.off=increment(dof);tx.update(opRef,up);
   });}).catch(function(e){console.error(e);toast('No se pudo registrar tu voto: '+fbError(e));});
 }
 function toggleExpel(uid){
@@ -1878,8 +1894,8 @@ function afterFinish(){
     tableTx(function(t){var p=t.players[ACC.uid];if(!p||p.paid)return false;p.paid=true;return true;}).then(function(changed){
       if(!changed)return;
       var p=Tn.players[ACC.uid],tt=tallyOf(ACC.uid,ops),before=levelOf(ME.points);
-      var gift=giftsGot(Tn,ACC.uid)*GIFT_PTS,gain=(p.turns>0?Math.max(0,5*Math.min(p.turns,5)+tt.f-(Tn.cfg.againstSubtracts?tt.a:0)):0)+gift;
-      LASTGAIN={gain:gain,f:tt.f,a:tt.a,turns:p.turns,gift:gift};
+      var gift=giftsGot(Tn,ACC.uid)*GIFT_PTS,gain=(p.turns-offCount(ACC.uid,ops)>0?Math.max(0,5*Math.min(p.turns-offCount(ACC.uid,ops),5)+tt.f-(Tn.cfg.againstSubtracts?tt.a:0)):0)+gift;
+      LASTGAIN={gain:gain,f:tt.f,a:tt.a,turns:Math.max(0,p.turns-offCount(ACC.uid,ops)),gift:gift};
       ME.points+=gain;FB.addPoints(gain);renderMe();
       if(T===Tn||(T&&T.status==='finished'))renderResult();
       var after=levelOf(ME.points);
