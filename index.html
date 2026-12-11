@@ -101,6 +101,10 @@ textarea:disabled{background:var(--surface-2);color:var(--muted)}
 
 /* Noticias */
 .goto-post{display:none}
+@keyframes readyPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brand) 65%,transparent);transform:scale(1)}60%{box-shadow:0 0 0 14px transparent;transform:scale(1.04)}100%{box-shadow:0 0 0 0 transparent;transform:scale(1)}}
+.btn.ready{animation:readyPulse 1.3s ease-out infinite}
+.ready-tip{margin-left:12px;font-weight:700;color:var(--brand);font-size:14px}
+@media (prefers-reduced-motion:reduce){.btn.ready{animation:none;outline:3px solid var(--amber);outline-offset:3px}}
 .news-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .chips button{border:1px solid var(--line);background:transparent;border-radius:99px;padding:5px 13px;font-weight:600;font-size:13.5px;cursor:pointer;color:var(--muted)}
@@ -1412,7 +1416,7 @@ var SEEN={},OPSSEEN=false;
 var selNews='e1';
 var TL=[],T=null,TID=null,OPS=[],BAL={},LASTGAIN=null;
 var unsubs={list:null,table:null,ops:null,bal:null},beatT=null;
-var phaseKey='',phaseLocalAt=0,graceMs=2500,tryAt=0,writeReq=-1,lobbyN=0;
+var readyN=0,phaseKey='',phaseLocalAt=0,graceMs=2500,tryAt=0,writeReq=-1,lobbyN=0;
 var TFIELDS=['players','round','queue','cur','phase','turnNo','status','expel','events','finishNote','hostUid','hostName','gifts','gave'];
 var JOINERR={full:'La mesa se llenó.',started:'Esa mesa ya empezó. Podés mirarla.',gone:'Esa mesa ya no existe.',few:'Hacen falta al menos 2 personas para empezar.'};
 
@@ -1664,9 +1668,11 @@ function renderWait(){
   var w=$('#m-wait'),h=$('#m-host');
   var waiting=T.status==='waiting',live=T.status==='live';
   w.hidden=!waiting;h.hidden=!live;qShow();
-  if(!waiting)return;
+  if(!waiting){readyN=0;return;}
   var act=activeIds(T),host=ACC&&T.hostUid===ACC.uid,pl=isPlayer(),free=act.length<T.maxSeats,h2='<h3>Sala de espera</h3><p>Hay <b>'+act.length+' de '+T.maxSeats+'</b> lugares ocupados. Con 2 personas ya se puede empezar.</p>';
-  if(host)h2+='<div class="result-actions"><button class="btn" data-act="table-start"'+(act.length<2?' disabled':'')+'>Empezar el debate</button></div>'+(act.length<2?'<p class="hint">Falta al menos una persona más. Invitá a alguien con los botones de abajo.</p>':'');
+  if(host&&act.length>=2&&readyN<2){try{sfx('pop');}catch(e){}toast('¡Ya hay dos personas! Podés empezar el debate.');}
+  readyN=act.length;
+  if(host)h2+='<div class="result-actions"><button class="btn'+(act.length>=2?' ready':'')+'" data-act="table-start"'+(act.length<2?' disabled':'')+'>Empezar el debate</button>'+(act.length>=2?'<span class="ready-tip" role="status">¡Ya hay dos! Podés empezar.</span>':'')+'</div>'+(act.length<2?'<p class="hint">Falta al menos una persona más. Invitá a alguien con los botones de abajo.</p>':'');
   else if(pl)h2+='<p>Esperando que '+esc(T.hostName)+' empiece el debate.</p>';
   else h2+=free?'<div class="result-actions"><button class="btn" data-act="table-join" data-id="'+esc(TID)+'">Sentarme</button></div>':'<p>La mesa está completa. Podés mirarla.</p>';
   if(free)h2+='<div class="result-actions"><button class="btn ghost" data-act="table-wa" data-id="'+esc(TID)+'">Invitar por WhatsApp</button><button class="btn ghost" data-act="table-copy" data-id="'+esc(TID)+'">Copiar enlace</button></div>';
