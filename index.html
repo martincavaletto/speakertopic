@@ -677,6 +677,22 @@ function toast(msg){var t=$('#toast');t.textContent=msg;t.hidden=false;clearTime
 
 /* ---------- Datos de ejemplo ---------- */
 var uid=100;
+var QTPL={
+ 'Política':['¿Estás de acuerdo con lo que plantea esta nota? ¿Por qué?','¿Esta medida beneficia o perjudica a la gente? Argumentá.','¿Qué haría falta para que esto funcione de verdad?'],
+ 'Deportes':['¿Estás de acuerdo con lo que pasó? ¿Cómo lo hubieras resuelto vos?','¿Fue justo el resultado o la decisión? Defendé tu postura.','¿Qué es lo que más pesa en esta historia: lo deportivo o lo de afuera?'],
+ 'Espectáculos':['¿Esto merece tanta atención o es puro ruido? Argumentá.','¿Estás de acuerdo con lo que hizo o dijo el protagonista?','¿Qué opinás: aporte real o moda pasajera?'],
+ 'Economía':['¿Esto mejora o empeora tu bolsillo? ¿Por qué?','¿Es la medida correcta para el problema que plantea la nota?','¿Quién gana y quién pierde con esto?'],
+ 'Tecnología':['¿Esto es un avance o un riesgo? Argumentá.','¿Lo usarías o confiarías en esto? ¿Por qué?','¿Quién debería controlar o regular esto?'],
+ 'Sociedad':['¿Estás de acuerdo con lo que cuenta la nota? ¿Por qué?','¿Cómo se resuelve esto: lo tiene que hacer el Estado o cada uno?','¿Qué cambiarías vos para que esto no pase?']
+};
+function autoQ(n){
+  if(!n)return '';
+  var L=QTPL[n.topic]||['¿Estás a favor o en contra de lo que plantea esta nota? ¿Por qué?'],h=0,id=String(n.id);
+  for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;
+  return L[h%L.length];
+}
+var QEDIT=false;
+function syncQ(force){var q=$('#mesa-q');if(!q)return;q.placeholder='Por ej.: '+autoQ(newsById(selNews));}
 var TOPICS=['Política','Deportes','Espectáculos','Economía','Tecnología','Sociedad'];
 var EXAMPLES=[
  {id:'e1',topic:'Política',title:'El Congreso empieza a tratar un nuevo régimen de incentivos para pymes',lede:'Legisladores de distintos bloques discuten reducir cargas a las empresas chicas a cambio de metas de empleo. Hay apoyos y críticas por el costo fiscal.',url:'https://example.com/politica/regimen-pymes',author:'Lucía',visits:128},
@@ -1273,7 +1289,7 @@ function renderQuota(){
 }
 function renderMesaSelect(){
   $('#mesa-news').innerHTML=NEWS.map(function(n){return '<option value="'+n.id+'">'+esc(n.topic)+' · '+esc(n.title)+'</option>';}).join('');
-  $('#mesa-news').value=String(selNews);
+  $('#mesa-news').value=String(selNews);syncQ();
 }
 function pfMsg(t,ok){var m=$('#pf-msg');m.textContent=t;m.className='form-msg '+(ok?'ok':'bad');}
 $('#post-form').addEventListener('submit',function(ev){
@@ -1987,10 +2003,10 @@ document.addEventListener('click',function(ev){
   var act=el.getAttribute('data-act'),sid=el.getAttribute('data-id'),id=+sid;
   if(act==='visit'){var n=newsById(sid);if(n.example){n.visits++;var v=$('#vis-'+sid);if(v)v.textContent=n.visits;}else FB.visit(sid);return;}
   if(act==='filter'){filter=el.getAttribute('data-t');renderChips();renderFeed();}
-  else if(act==='debate'){if(!TID){selNews=sid;$('#mesa-news').value=sid;}go('mesa');}
+  else if(act==='debate'){if(!TID){selNews=sid;$('#mesa-news').value=sid;syncQ(true);}go('mesa');}
   else if(act==='goto-post'){var f=$('#post-form');if(f){var rm=window.matchMedia('(prefers-reduced-motion:reduce)').matches;f.scrollIntoView({behavior:rm?'auto':'smooth',block:'start'});setTimeout(function(){try{$('#pf-url').focus({preventScroll:true})}catch(e){}},rm?0:500);}}
   else if(act==='go')go(el.getAttribute('data-v'));
-  else if(act==='dup-debate'){dlgClose();if(!TID){selNews=sid;$('#mesa-news').value=sid;}go('mesa');}
+  else if(act==='dup-debate'){dlgClose();if(!TID){selNews=sid;$('#mesa-news').value=sid;syncQ(true);}go('mesa');}
   else if(act==='table-create')createTable();
   else if(act==='table-join')joinTable(sid);
   else if(act==='table-open')openTable(sid);
@@ -2038,7 +2054,8 @@ document.addEventListener('keydown',function(ev){
   var t=ev.target;
   if((t.id==='m-msg')&&ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();sendMsg(t.id.charAt(0));}
 });
-$('#mesa-news').addEventListener('change',function(){selNews=this.value;});
+$('#mesa-news').addEventListener('change',function(){selNews=this.value;syncQ(true);});
+$('#mesa-q').addEventListener('input',function(){QEDIT=true;});
 document.addEventListener('submit',function(ev){if(ev.target.id==='auth-form'){ev.preventDefault();doEmail();}});
 $('#auth').addEventListener('click',function(ev){if(ev.target===this)closeAuth();});
 document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&!$('#auth').hidden)closeAuth();});
