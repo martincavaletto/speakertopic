@@ -654,7 +654,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify({S:S}));}catch(e){}}
 var LEVELS=[{n:1,name:'Parroquiano',min:0},{n:2,name:'Habitué',min:40},{n:3,name:'Tertuliano',min:120},{n:4,name:'Orador',min:260},{n:5,name:'Maestro de mesa',min:500}];
 var LV_BADGE=['','','🌿','🔥','⭐','👑'];
 function lvBadge(n){return n>=1?'<span class="lvhex" title="Nivel '+n+'">'+n+'</span>':'';}
-function lvCap(k){var n=levelOf(ME.points).n;if(k==='seats')return n>=3?8:6;if(k==='maxWords')return n>=3?300:(n===2?200:150);return Infinity;}
+function lvCap(k){var n=levelOf(ME.points).n;if(k==='seats')return 6;if(k==='maxWords')return n>=3?300:(n===2?200:150);return Infinity;}
 function fmax(f){return Math.min(f.max,lvCap(f.k));}
 function levelOf(p){var l=LEVELS[0];LEVELS.forEach(function(x){if(p>=x.min)l=x;});return l;}
 function acctHTML(){
@@ -1563,7 +1563,7 @@ function createTable(){
   var q=($('#mesa-q').value||'').replace(/\s+/g,' ').trim().slice(0,140);
   if(q&&findBad(q,S.badWords).length){toast('La pregunta tiene lenguaje no permitido. Reescribila.');return;}
   $('#mesa-btn').disabled=true;
-  var td={newsId:String(n.id),newsTitle:n.title,newsTopic:n.topic,hostUid:ACC.uid,hostName:ACC.name,status:'waiting',maxSeats:clamp(S.seats,2,Math.min(8,lvCap('seats'))),cfg:cfgFromS(),players:pl,round:0,queue:[],cur:'',phase:'idle',turnNo:0,expel:{},events:[],finishNote:'',createdAt:serverTimestamp()};
+  var td={newsId:String(n.id),newsTitle:n.title,newsTopic:n.topic,hostUid:ACC.uid,hostName:ACC.name,status:'waiting',maxSeats:clamp(S.seats,2,Math.min(6,lvCap('seats'))),cfg:cfgFromS(),players:pl,round:0,queue:[],cur:'',phase:'idle',turnNo:0,expel:{},events:[],finishNote:'',createdAt:serverTimestamp()};
   if(q)td.question=q;
   addDoc(collection(db,'tables'),td)
     .then(function(d){openTable(d.id);})
@@ -1723,10 +1723,12 @@ function drawTable(){
     '<radialGradient id="felt" cx="50%" cy="42%" r="70%"><stop offset="0" stop-color="#C23742"/><stop offset=".55" stop-color="#9A2431"/><stop offset="1" stop-color="#5E111B"/></radialGradient>'+
     '<linearGradient id="leather" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A3836"/><stop offset=".5" stop-color="#241817"/><stop offset="1" stop-color="#130C0C"/></linearGradient>'+
     '<pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="rgba(255,255,255,.06)"/><circle cx="3" cy="3" r=".6" fill="rgba(0,0,0,.14)"/></pattern></defs>';
-  h+='<polygon class="rail" points="'+ring(1)+'" fill="url(#felt)" stroke="url(#leather)" stroke-width="30" stroke-linejoin="round"/>';
-  h+='<polygon class="hl" points="'+ring(1.1)+'" stroke-linejoin="round"/>';
-  h+='<polygon points="'+ring(.93)+'" fill="url(#weave)" stroke-linejoin="round"/>';
-  h+='<polygon class="stitch" points="'+ring(.88)+'" stroke-linejoin="round"/>';
+  function rect(f){var w=255*f,hh=AP*f;return [[cx-w,cy-hh],[cx+w,cy-hh],[cx+w,cy+hh],[cx-w,cy+hh]].map(function(q){return q[0].toFixed(1)+','+q[1].toFixed(1);}).join(' ');}
+  function shp(f,attrs){return '<polygon points="'+(n===2?rect(f):ring(f))+'" '+attrs+' stroke-linejoin="round"/>';}
+  h+=shp(1,'class="rail" fill="url(#felt)" stroke="url(#leather)" stroke-width="30"');
+  h+=shp(1.1,'class="hl"');
+  h+=shp(.93,'fill="url(#weave)"');
+  h+=shp(.88,'class="stitch"');
   h+='<polygon class="logo-wm" points="'+hex(78)+'" stroke-linejoin="round"/>';
   h+='<polygon class="logo-wm2" points="'+hex(58)+'" stroke-linejoin="round"/>';
   h+='<text class="on-felt" id="ctr-name" x="'+cx+'" y="'+(cy-30)+'" font-family="var(--font-display)" font-weight="600" font-size="16"></text>';
@@ -1942,7 +1944,7 @@ function renderResult(){
 /* ---------- Reglas ---------- */
 var FIELDS=[
  ['Mesa de debate',[
-  {k:'seats',l:'Asientos por mesa',min:3,max:8,u:'disertantes'},
+  {k:'seats',l:'Asientos por mesa',min:2,max:6,u:'disertantes'},
   {k:'maxWords',l:'Palabras por opinión',min:10,max:300,u:'palabras'},
   {k:'startSec',l:'Tiempo para empezar a opinar',min:3,max:60,u:'segundos'},
   {k:'endSec',l:'Tiempo para terminar la opinión',min:10,max:180,u:'segundos'},
@@ -1953,7 +1955,7 @@ var FIELDS=[
 ];
 var FM={};FIELDS.forEach(function(g){g[1].forEach(function(f){FM[f.k]=f;});});
 /* ---------- Límites mínimos y máximos de "Cómo funciona": los define la administración ---------- */
-var LIM_BASE={},LIM_ABS={seats:[2,8],maxWords:[5,1000],startSec:[1,300],endSec:[5,600],turns:[1,20]};
+var LIM_BASE={},LIM_ABS={seats:[2,6],maxWords:[5,1000],startSec:[1,300],endSec:[5,600],turns:[1,20]};
 ['seats','maxWords','startSec','endSec','turns'].forEach(function(k){LIM_BASE[k]=[FM[k].min,FM[k].max];});
 function applyLimits(d){
   d=d||{};
@@ -1980,7 +1982,7 @@ function renderRules(){
       return '<div class="field"><label for="'+id+'">'+f.l+'<small>'+f.u+' · entre '+f.min+' y '+fmax(f)+(fmax(f)<f.max?' (más con el nivel 3)':'')+'</small></label><input type="number" id="'+id+'" data-k="'+f.k+'" min="'+f.min+'" max="'+fmax(f)+'" value="'+Math.min(S[f.k],fmax(f))+'"'+(f.k==='turns'&&S.turnsInf?' disabled':'')+'></div>';
     }).join('')+'</div>';
   }).join('');
-  var cur=levelOf(ME.points).n,PK=[[2,'Hexágono de nivel 2, una noticia más por día y dos íconos de avatar nuevos (águila y lobo).'],[3,'Hexágono de nivel 3, mesas de hasta 8 asientos, opiniones de hasta 300 palabras y dos íconos nuevos (dragón y ágora).'],[4,'Hexágono de nivel 4 y el ícono del telescopio.'],[5,'Hexágono de nivel 5 y el ícono de la corona.']];
+  var cur=levelOf(ME.points).n,PK=[[2,'Hexágono de nivel 2, una noticia más por día y dos íconos de avatar nuevos (águila y lobo).'],[3,'Hexágono de nivel 3, opiniones de hasta 300 palabras y dos íconos nuevos (dragón y ágora).'],[4,'Hexágono de nivel 4 y el ícono del telescopio.'],[5,'Hexágono de nivel 5 y el ícono de la corona.']];
   $('#rules').insertAdjacentHTML('beforeend','<div class="note lv-perks"><b>Beneficios de cada nivel</b><ul>'+PK.map(function(x){return '<li'+(x[0]<=cur?' class="got"':'')+'><b>Nivel '+x[0]+' · '+LEVELS[x[0]-1].name+':</b> '+x[1]+(x[0]<=cur?' ✓':'')+'</li>';}).join('')+'</ul><p class="hint">Desde el nivel 1 podés publicar 3 noticias por día, y cada nivel suma una más. Con el nivel 1 y 2 las mesas pueden tener hasta 6 asientos y las opiniones hasta 150 y 200 palabras.</p></div>');
   renderRateNote();
 }
